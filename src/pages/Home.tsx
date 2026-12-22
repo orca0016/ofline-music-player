@@ -1,4 +1,5 @@
 import { MarqueeTitle } from '../components/MarqueeTitle';
+import { AudioLines } from 'lucide-react';
 import { useMemo } from 'react';
 import { ChevronLeft, Play, Shuffle, Stethoscope, Loader2, Sparkles } from 'lucide-react';
 import { Cover, SectionTitle } from '../components/ui';
@@ -84,6 +85,11 @@ export default function Home() {
           <span className="flex items-center gap-2 rounded-full bg-white/8 px-3 py-1.5 text-xs font-semibold text-white/70"><Loader2 size={14} className="animate-spin" /> اسکن…</span>
         )}
       </div>
+
+      <button onClick={() => useUI.getState().open('finder')} className="card mb-4 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-start">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent/20 text-accent"><AudioLines size={21} /></span>
+        <span className="flex-1"><span className="block text-sm font-bold">تشخیص آهنگ</span><span className="text-xs text-white/50">ضبط محیط یا انتخاب فایل</span></span>
+      </button>
 
       {cur ? (
         <div className="relative overflow-hidden rounded-[28px] p-4" style={{ background: 'linear-gradient(135deg, rgba(143,115,255,.35), rgba(255,77,157,.22))', border: '1px solid rgba(255,255,255,.1)' }}>

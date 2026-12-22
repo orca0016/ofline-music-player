@@ -36,6 +36,8 @@ const manifestPath = path.join(app, 'src', 'main', 'AndroidManifest.xml');
 let m = fs.readFileSync(manifestPath, 'utf8');
 if (!m.includes('nava-patched')) {
   const perms = [
+    '<uses-permission android:name="android.permission.RECORD_AUDIO" />',
+    '<uses-permission android:name="android.permission.INTERNET" />',
     '<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />',
     '<uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />',
     '<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />',
