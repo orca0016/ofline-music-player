@@ -141,6 +141,53 @@ public class MusicFinderPlugin extends Plugin {
         call.resolve(result);
     }
 
+    // Downmix and resample decoded PCM to keep uploads small.
+    private static final class MonoSample {
+        private static final int RATE = 16000;
+        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream(RATE * SECONDS * 2);
+        private int phase, count;
+        private long sum;
+
+        void append(ByteBuffer input, int encoding, int rate, int channels) throws Exception {
+            if (rate <= 0 || channels <= 0) throw new Exception("Invalid audio format");
+            int width = encoding == AudioFormat.ENCODING_PCM_FLOAT ? 4 :
+                    encoding == AudioFormat.ENCODING_PCM_16BIT ? 2 : 0;
+            if (width == 0) throw new Exception("Unsupported PCM encoding");
+            input.order(ByteOrder.LITTLE_ENDIAN);
+            while (input.remaining() >= width * channels && bytes.size() < RATE * SECONDS * 2) {
+                int frame = 0;
+                for (int c = 0; c < channels; c++) {
+                    if (width == 4) {
+                        float f = input.getFloat();
+                        frame += Math.max(-32768, Math.min(32767, (int)(f * 32768)));
+                    } else frame += input.getShort();
+                }
+                sum += frame / channels;
+                count++;
+                phase += RATE;
+                if (phase >= rate) {
+                    int value = (int)(sum / Math.max(1, count));
+                    while (phase >= rate && bytes.size() < RATE * SECONDS * 2) {
+                        bytes.write(value & 255); bytes.write((value >> 8) & 255);
+                        phase -= rate;
+                    }
+                    sum = 0; count = 0;
+                }
+            }
+        }
+
+        byte[] wav() throws Exception {
+            byte[] data = bytes.toByteArray();
+            if (data.length == 0) throw new Exception("Empty audio sample");
+            ByteBuffer wav = ByteBuffer.allocate(44 + data.length).order(ByteOrder.LITTLE_ENDIAN);
+            wav.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + data.length);
+            wav.put("WAVEfmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16).putShort((short)1);
+            wav.putShort((short)1).putInt(RATE).putInt(RATE * 2).putShort((short)2).putShort((short)16);
+            wav.put("data".getBytes(StandardCharsets.US_ASCII)).putInt(data.length).put(data);
+            return wav.array();
+        }
+    }
+
     private byte[] decode(Uri uri, int offset) throws Exception {
         MediaExtractor extractor = new MediaExtractor();
         MediaCodec codec = null;
@@ -161,7 +208,7 @@ public class MusicFinderPlugin extends Plugin {
             codec.configure(format, null, null, 0);
             codec.start();
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-            ByteArrayOutputStream pcm = new ByteArrayOutputStream();
+            MonoSample pcm = new MonoSample();
             int rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE);
             int channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT);
             int encoding = AudioFormat.ENCODING_PCM_16BIT;
@@ -169,7 +216,7 @@ public class MusicFinderPlugin extends Plugin {
             long first = -1, deadline = android.os.SystemClock.elapsedRealtime() + 45000;
             while (!outputDone && android.os.SystemClock.elapsedRealtime() < deadline) {
                 if (!inputDone) {
-                    int inIndex = codec.dequeueInputBuffer(10000);
+                    int inIndex = codec.dequeueInputBuffer(1000);
                     if (inIndex >= 0) {
                         ByteBuffer input = codec.getInputBuffer(inIndex);
                         int size = extractor.readSampleData(input, 0);
@@ -182,7 +229,7 @@ public class MusicFinderPlugin extends Plugin {
                         }
                     }
                 }
-                int outIndex = codec.dequeueOutputBuffer(info, 10000);
+                int outIndex = codec.dequeueOutputBuffer(info, 1000);
                 if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                     MediaFormat out = codec.getOutputFormat();
                     rate = out.getInteger(MediaFormat.KEY_SAMPLE_RATE);
@@ -197,16 +244,7 @@ public class MusicFinderPlugin extends Plugin {
                             ByteBuffer buf = codec.getOutputBuffer(outIndex);
                             if (buf != null) {
                                 buf.position(info.offset); buf.limit(info.offset + info.size);
-                                buf.order(ByteOrder.LITTLE_ENDIAN);
-                                if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
-                                    while (buf.remaining() >= 4) {
-                                        int v = Math.max(-32768, Math.min(32767, (int)(buf.getFloat() * 32768)));
-                                        pcm.write(v & 255); pcm.write((v >> 8) & 255);
-                                    }
-                                } else if (encoding == AudioFormat.ENCODING_PCM_16BIT) {
-                                    byte[] chunk = new byte[buf.remaining()]; buf.get(chunk); pcm.write(chunk);
-                                } else throw new Exception("Unsupported PCM encoding");
-                                if (pcm.size() > MAX_BYTES - 44) throw new Exception("Audio sample too large");
+                                pcm.append(buf, encoding, rate, channels);
                             }
                         }
                     }
@@ -214,15 +252,8 @@ public class MusicFinderPlugin extends Plugin {
                     codec.releaseOutputBuffer(outIndex, false);
                 }
             }
-            if (!outputDone || pcm.size() == 0) throw new Exception("Could not decode audio");
-            byte[] data = pcm.toByteArray();
-            ByteBuffer wav = ByteBuffer.allocate(44 + data.length).order(ByteOrder.LITTLE_ENDIAN);
-            wav.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + data.length);
-            wav.put("WAVEfmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16).putShort((short)1);
-            wav.putShort((short)channels).putInt(rate).putInt(rate * channels * 2);
-            wav.putShort((short)(channels * 2)).putShort((short)16);
-            wav.put("data".getBytes(StandardCharsets.US_ASCII)).putInt(data.length).put(data);
-            return wav.array();
+            if (!outputDone) throw new Exception("Audio decoding timed out");
+            return pcm.wav();
         } finally {
             if (codec != null) { try { codec.stop(); } catch (Exception ignored) {} codec.release(); }
             extractor.release();
@@ -316,10 +347,11 @@ public class MusicFinderPlugin extends Plugin {
                 String boundary = "Nava" + java.util.UUID.randomUUID().toString();
                 conn = (HttpURLConnection) new URL(endpoint).openConnection();
                 conn.setRequestMethod("POST");
-                conn.setConnectTimeout(15000); conn.setReadTimeout(35000);
+                conn.setConnectTimeout(20000); conn.setReadTimeout(60000);
                 conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
-                try (DataOutputStream out = new DataOutputStream(conn.getOutputStream())) {
+                ByteArrayOutputStream request = new ByteArrayOutputStream();
+                try (DataOutputStream out = new DataOutputStream(request)) {
                     if (acr) {
                         String ts = String.valueOf(System.currentTimeMillis() / 1000);
                         String signText = "POST\n/v1/identify\n" + token + "\naudio\n1\n" + ts;
@@ -344,6 +376,8 @@ public class MusicFinderPlugin extends Plugin {
                     out.write(sample);
                     out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
                 }
+                conn.setFixedLengthStreamingMode(request.size());
+                try (java.io.OutputStream upload = conn.getOutputStream()) { request.writeTo(upload); }
                 int status = conn.getResponseCode();
                 InputStream stream = status >= 400 ? conn.getErrorStream() : conn.getInputStream();
                 if (stream == null) throw new Exception("HTTP " + status);
@@ -359,7 +393,17 @@ public class MusicFinderPlugin extends Plugin {
                 if (status >= 400) throw new Exception("HTTP " + status);
                 call.resolve(new JSObject(body));
             } catch (Exception e) {
-                call.reject("Recognition failed: " + e.getMessage());
+                String reason = "Recognition failed: " + e.getMessage();
+                Throwable cause = e;
+                while (cause != null) {
+                    if (cause instanceof java.net.SocketTimeoutException) { reason = "network_timeout"; break; }
+                    if (cause instanceof java.net.UnknownHostException) { reason = "network_dns"; break; }
+                    if (cause instanceof javax.net.ssl.SSLException) { reason = "network_tls"; break; }
+                    if (cause instanceof java.net.ConnectException) { reason = "network_connect"; break; }
+                    if (cause instanceof java.net.SocketException) { reason = "network_reset"; break; }
+                    cause = cause.getCause();
+                }
+                call.reject(reason);
             } finally { if (conn != null) conn.disconnect(); }
         }, "finder-identify").start();
     }

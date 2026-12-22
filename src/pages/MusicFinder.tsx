@@ -4,7 +4,7 @@ import { Btn, Page } from '../components/ui';
 import { MarqueeTitle } from '../components/MarqueeTitle';
 import {
   enrichLinks, identifySample, isDirectLink, loadConfig, loadProviderConfig, loadHistory, openMusicLink, pickSample,
-  recordSample, saveConfig, saveHistory, type FinderConfig, type SongMatch,
+  recordSample, saveConfig, saveHistory, type AudioSample, type FinderConfig, type SongMatch,
 } from '../lib/musicFinder';
 import { isNative } from '../lib/plugin';
 
@@ -17,30 +17,49 @@ export default function MusicFinder() {
   const [message, setMessage] = useState('');
   const [offset, setOffset] = useState(0);
   const input = useRef<HTMLInputElement>(null);
+  const lastSample = useRef<AudioSample | null>(null);
 
   const update = (patch: Partial<FinderConfig>) => setConfig((c) => ({ ...c, ...patch }));
-  const run = async (mode: 'record' | 'file', file?: File) => {
-    if (busy) return;
-    if (config.provider === 'acrcloud' && (!config.token.trim() || !config.secret.trim() || !config.host.trim())) {
-      setSettings(true); setMessage('ابتدا اطلاعات ACRCloud را وارد کنید.'); return;
-    }
-    setMessage(''); setMatches([]); setBusy(mode);
+  const describeError = (e: unknown) => {
+    const msg = e instanceof Error ? e.message : String((e as { message?: string })?.message || e);
+    if (msg.includes('network_timeout')) return 'زمان انتظار اتصال به سرویس تمام شد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.';
+    if (msg.includes('network_reset')) return 'اتصال به سرویس قطع شد. اینترنت، VPN یا محدودیت شبکه را بررسی کنید و دوباره تلاش کنید.';
+    if (msg.includes('network_dns')) return 'نشانی سرویس پیدا نشد. DNS و اینترنت را بررسی کنید.';
+    if (msg.includes('network_tls')) return 'اتصال امن به سرویس برقرار نشد. ساعت گوشی و شبکه را بررسی کنید.';
+    if (msg.includes('network_connect')) return 'اتصال به سرویس برقرار نشد. اینترنت را بررسی کنید.';
+    if (msg.includes('cancel')) return 'انتخاب لغو شد.';
+    if (msg.includes('permission')) return 'دسترسی میکروفون را در تنظیمات گوشی فعال کنید.';
+    return 'خطا در تشخیص · ' + msg;
+  };
+  const processSample = async (sample: AudioSample) => {
+    setBusy('identify');
+    setMessage('');
     try {
-      const sample = mode === 'record' ? await recordSample() : await pickSample(offset, file);
-      setBusy('identify');
       const identified = await identifySample(config, sample);
       const found = await enrichLinks(identified, config);
       setMatches(found);
+      lastSample.current = null;
       if (!found.length) setMessage('آهنگی شناسایی نشد. بخش دیگری از آهنگ یا صدای واضح‌تری را امتحان کنید.');
       else {
         const merged = [...found, ...history].filter((x, i, all) =>
           all.findIndex((y) => y.title === x.title && y.artist === x.artist) === i).slice(0, 50);
         setHistory(merged); saveHistory(merged);
       }
+    } catch (e) { setMessage(describeError(e)); }
+  };
+  const run = async (mode: 'record' | 'file', file?: File) => {
+    if (busy) return;
+    if (config.provider === 'acrcloud' && (!config.token.trim() || !config.secret.trim() || !config.host.trim())) {
+      setSettings(true); setMessage('ابتدا اطلاعات ACRCloud را وارد کنید.'); return;
+    }
+    lastSample.current = null;
+    setMessage(''); setMatches([]); setBusy(mode);
+    try {
+      const sample = mode === 'record' ? await recordSample() : await pickSample(offset, file);
+      lastSample.current = sample;
+      await processSample(sample);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String((e as { message?: string })?.message || e);
-      setMessage(msg.includes('cancel') || msg.includes('cancelled') ? 'انتخاب لغو شد.' :
-        msg.includes('permission') ? 'دسترسی میکروفون را در تنظیمات گوشی فعال کنید.' : 'خطا در تشخیص · ' + msg);
+      setMessage(describeError(e));
     } finally { setBusy(null); }
   };
   const showFile = () => { if (isNative) void run('file'); else input.current?.click(); };
@@ -93,6 +112,10 @@ export default function MusicFinder() {
           }} />
           {busy && <p className="mt-3 animate-pulse text-sm text-accent">{busy === 'record' ? 'در حال ضبط محیط…' : busy === 'file' ? 'در حال استخراج صدا…' : 'در حال شناسایی…'}</p>}
           {message && <p role="status" className="mt-3 text-sm text-amber">{message}</p>}
+          {message && lastSample.current && !busy && <Btn className="mt-3" onClick={() => {
+            const sample = lastSample.current;
+            if (sample) void processSample(sample).finally(() => setBusy(null));
+          }}>تلاش دوباره با همین نمونه</Btn>}
         </div>
 
         <button onClick={() => setSettings(!settings)} className="my-4 flex w-full items-center gap-2 rounded-2xl bg-white/6 px-4 py-3 text-sm font-bold">
