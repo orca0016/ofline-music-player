@@ -1,3 +1,4 @@
+import { MarqueeTitle } from './MarqueeTitle';
 import { useState } from 'react';
 import {
   Bluetooth, Cable, Check, Heart, Info, ListEnd, ListPlus, ListStart, Moon, Pencil, Plus, RotateCcw, Speaker, Tv, Trash2, X, Headphones, Usb, Volume2,
@@ -23,8 +24,8 @@ export function TrackMenu({ id }: { id: string }) {
     <Sheet>
       <div className="mb-3 flex items-center gap-3 rounded-2xl bg-white/5 p-3">
         <Cover track={t} size={56} radius={16} />
-        <div className="min-w-0">
-          <div className="truncate text-base font-bold">{t.title}</div>
+        <div className="min-w-0 flex-1">
+          <MarqueeTitle text={t.title} className="text-base font-bold" />
           <div className="truncate text-sm text-white/55">{displayArtist(t)}</div>
         </div>
       </div>
@@ -105,8 +106,8 @@ export function ConfirmDelete({ ids }: { ids: string[] }) {
         {tracks.slice(0, 4).map((t) => (
           <li key={t.id} className="flex items-center gap-3 rounded-xl bg-white/5 p-2">
             <Cover track={t} size={36} radius={10} />
-            <div className="min-w-0 text-sm">
-              <div className="truncate font-semibold">{t.title}</div>
+            <div className="min-w-0 flex-1 text-sm">
+              <MarqueeTitle text={t.title} className="font-semibold" />
               <div dir="auto" className="truncate text-xs text-white/45 text-start">{t.folder}{t.fileName}</div>
             </div>
           </li>
@@ -308,8 +309,8 @@ export function QueueSheet() {
               <div className={`flex h-14 items-center rounded-2xl ${active ? 'bg-white/7' : ''}`}>
                 <button onClick={() => usePlayer.getState().skipTo(i)} className="flex min-w-0 flex-1 items-center gap-3 px-2 text-start">
                   <Cover track={t} size={42} radius={12} />
-                  <div className="min-w-0">
-                    <div className={`truncate text-sm font-semibold ${active ? 'text-accent' : ''}`}>{t.title}</div>
+                  <div className="min-w-0 flex-1">
+                    <MarqueeTitle text={t.title} className={`text-sm font-semibold ${active ? 'text-accent' : ''}`} />
                     <div className="truncate text-xs text-white/45">{displayArtist(t)}{active && playing ? ' • در حال پخش' : ''}</div>
                   </div>
                 </button>

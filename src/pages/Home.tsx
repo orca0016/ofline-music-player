@@ -1,3 +1,4 @@
+import { MarqueeTitle } from '../components/MarqueeTitle';
 import { useMemo } from 'react';
 import { ChevronLeft, Play, Shuffle, Stethoscope, Loader2, Sparkles } from 'lucide-react';
 import { Cover, SectionTitle } from '../components/ui';
@@ -24,7 +25,7 @@ function HRow({ title, list, plays, onAll }: { title: string; list: Track[]; pla
                 <span className="absolute bottom-1.5 end-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-bold backdrop-blur">{fmtNum(plays(t))}×</span>
               )}
             </div>
-            <div className="mt-2 truncate text-[13.5px] font-bold">{t.title}</div>
+            <MarqueeTitle text={t.title} className="mt-2 text-[13.5px] font-bold" />
             <div className="truncate text-xs text-white/45">{displayArtist(t)}</div>
           </button>
         ))}
@@ -90,7 +91,7 @@ export default function Home() {
           <div className="flex items-center gap-4">
             <button onClick={() => useUI.getState().open('nowPlaying')}><Cover track={cur} size={84} radius={20} big /></button>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-lg font-extrabold">{cur.title}</div>
+              <MarqueeTitle text={cur.title} className="text-lg font-extrabold" />
               <div className="truncate text-sm text-white/65">{displayArtist(cur)}</div>
               <div className="mt-1 text-xs text-white/45">{fmtTime(cur.duration)}</div>
             </div>

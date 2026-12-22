@@ -1,3 +1,4 @@
+import { MarqueeTitle } from './MarqueeTitle';
 import { memo, useMemo, type ReactNode } from 'react';
 import { MoreVertical, Sparkles } from 'lucide-react';
 import { Cover, EqBars, VList } from './ui';
@@ -39,7 +40,7 @@ export const TrackRow = memo(function TrackRow({
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <div className={`truncate text-[15px] font-semibold ${active ? 'text-accent' : ''}`}>{t.title}</div>
+          <MarqueeTitle text={t.title} className={`text-[15px] font-semibold ${active ? 'text-accent' : ''}`} />
           <div className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-white/50">
             {isNew && <Sparkles size={12} className="shrink-0 text-amber" />}
             <span className="truncate">{displayArtist(t)}</span>

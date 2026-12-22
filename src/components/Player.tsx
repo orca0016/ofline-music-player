@@ -1,3 +1,4 @@
+import { MarqueeTitle } from './MarqueeTitle';
 import { useEffect, useRef, useState } from 'react';
 import {
   Bluetooth, ChevronDown, Headphones, Heart, ImagePlus, ListMusic, Moon, Pause, Play, Repeat, Repeat1, Shuffle,
@@ -118,9 +119,9 @@ export function MiniPlayer() {
           <Cover track={t} size={46} radius={15} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[14.5px] font-bold">{t.title}</div>
+          <MarqueeTitle text={t.title} className="text-[14.5px] font-bold" />
           <div className="truncate text-xs text-white/55">{displayArtist(t)}</div>
-          {upcoming && <div className="truncate text-[10px] text-white/45">بعدی · {upcoming.title}</div>}
+          {upcoming && <MarqueeTitle text={`بعدی · ${upcoming.title}`} className="text-[10px] text-white/45" />}
         </div>
       </button>
       <button onClick={prev} className="grid h-9 w-8 shrink-0 place-items-center text-white/80" aria-label="آهنگ قبلی">
@@ -236,7 +237,7 @@ export function NowPlaying() {
       <div className="relative z-10 px-6 pb-5">
         <div className="mb-3 flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[22px] font-extrabold leading-8">{t.title}</h1>
+            <h1 className="text-[22px] font-extrabold leading-8"><MarqueeTitle text={t.title} /></h1>
             <button
               onClick={() => ui.open('artist', { name: t.artist })}
               disabled={!t.artist}
@@ -270,7 +271,7 @@ export function NowPlaying() {
           </button>
         </div>
 
-        {upcoming && <div className="mt-3 truncate text-xs text-white/55">آهنگ بعدی · {upcoming.title}</div>}
+        {upcoming && <MarqueeTitle text={`آهنگ بعدی · ${upcoming.title}`} className="mt-3 text-xs text-white/55" />}
         <div className="mt-4 grid grid-cols-5 gap-2">
           <Action onClick={() => ui.open('speed')} active={p.speed !== 1} icon={<Gauge size={20} />} label={`${toFa(p.speed)}×`.replace('.', '٫')} />
           <Action onClick={() => ui.open('sleep')} active={!!p.sleepAt || p.sleepEnd} icon={<Moon size={20} />} label={<SleepLabel />} />

@@ -1,3 +1,4 @@
+import { MarqueeTitle } from '../components/MarqueeTitle';
 import { useMemo, useState } from 'react';
 import {
   ArrowLeft, BadgeCheck, Copy, Download, FileWarning, ImageOff, Languages, Loader2, RotateCcw, ScanSearch, ShieldCheck, Tag, Trash2, Wand2, Type,
@@ -230,7 +231,7 @@ function CoverView({ r }: { r: Report }) {
         <button onClick={() => ui.open('coverEditor', { id: t.id })} className="flex h-16 w-full items-center gap-3 rounded-2xl px-2 text-start active:bg-white/5">
           <Cover track={t} size={48} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[15px] font-semibold">{t.title}</div>
+            <MarqueeTitle text={t.title} className="text-[15px] font-semibold" />
             <div dir="auto" className="truncate text-xs text-white/45 text-start">{t.folder}</div>
           </div>
           {fillable[t.key] && <span className="rounded-full bg-mint/15 px-2 py-1 text-[10.5px] font-bold text-mint">کاور هم‌آلبوم موجود</span>}
@@ -267,7 +268,7 @@ function DupView({ r }: { r: Report }) {
         const keep = pickKeeper(g, plays);
         return (
           <div key={g.id} className="card mb-3 rounded-3xl p-3">
-            <div className="mb-2 px-1 text-sm font-extrabold">{g.tracks[0].title}</div>
+            <MarqueeTitle text={g.tracks[0].title} className="mb-2 px-1 text-sm font-extrabold" />
             {g.tracks.map((t) => (
               <div key={t.id} className="flex items-center gap-3 rounded-2xl p-1.5">
                 <Cover track={t} size={42} radius={12} />

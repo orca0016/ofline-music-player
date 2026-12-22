@@ -1,3 +1,4 @@
+import { MarqueeTitle } from '../components/MarqueeTitle';
 import { useMemo, useState } from 'react';
 import { Pencil, Play, Shuffle, Trash2, X, Check, Plus } from 'lucide-react';
 import { Btn, Chip, Cover, Page, Sheet, Switch, VList } from '../components/ui';
@@ -120,7 +121,7 @@ export function Detail(p: DetailProps) {
           render={(t) => (
             <div className="flex h-[58px] items-center gap-3 px-2">
               <Cover track={t} size={44} radius={12} />
-              <div className="min-w-0 flex-1 truncate text-sm font-semibold">{t.title}</div>
+              <MarqueeTitle text={t.title} className="flex-1 text-sm font-semibold" />
               <button onClick={() => useLib.getState().removeFromPlaylist(p.id!, t.key)} className="grid h-10 w-10 place-items-center rounded-full bg-red-500/15 text-red-400" aria-label="حذف از پلی‌لیست">
                 <X size={18} />
               </button>

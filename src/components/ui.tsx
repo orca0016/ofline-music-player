@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
+import { MarqueeTitle } from './MarqueeTitle';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowRight, Music2, X } from 'lucide-react';
 import { useLib } from '../store/library';
@@ -100,8 +101,8 @@ export function Page({ title, children, actions, subtitle }: { title: string; su
           <ArrowRight size={20} />
         </button>
         <div className="min-w-0 flex-1 px-1">
-          <h2 className="truncate text-lg font-extrabold">{title}</h2>
-          {subtitle && <p className="truncate text-xs text-white/50">{subtitle}</p>}
+          <h2 className="text-lg font-extrabold"><MarqueeTitle text={title} /></h2>
+          {subtitle && <MarqueeTitle text={subtitle} className="text-xs text-white/50" />}
         </div>
         {actions}
       </div>
