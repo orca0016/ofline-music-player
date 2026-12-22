@@ -31,6 +31,9 @@ public class MusicService extends MediaSessionService {
         DefaultMediaNotificationProvider provider = new DefaultMediaNotificationProvider.Builder(this).build();
         provider.setSmallIcon(R.drawable.ic_stat_music);
         setMediaNotificationProvider(provider);
+        // The app starts this service directly. Register the session so Media3
+        // observes the player and publishes system media controls immediately.
+        addSession(session);
     }
 
     @Nullable
@@ -51,6 +54,7 @@ public class MusicService extends MediaSessionService {
     @Override
     public void onDestroy() {
         if (session != null) {
+            if (isSessionAdded(session)) removeSession(session);
             session.release();
             session = null;
         }
