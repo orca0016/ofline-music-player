@@ -124,6 +124,7 @@ export function MiniPlayer() {
           {upcoming && <MarqueeTitle text={`بعدی · ${upcoming.title}`} className="text-[10px] text-white/45" />}
         </div>
       </button>
+      <div dir="ltr" className="flex shrink-0 items-center gap-2">
       <button onClick={prev} className="grid h-9 w-8 shrink-0 place-items-center text-white/80" aria-label="آهنگ قبلی">
         <SkipBack size={20} fill="currentColor" />
       </button>
@@ -133,6 +134,7 @@ export function MiniPlayer() {
       <button onClick={next} className="grid h-10 w-9 place-items-center text-white/80" aria-label="بعدی">
         <SkipForward size={22} fill="currentColor" />
       </button>
+      </div>
       <MiniProgress />
     </div>
   );
