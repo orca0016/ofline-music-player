@@ -9,49 +9,8 @@ import { useLib, displayArtist } from '../store/library';
 import { useUI } from '../store/ui';
 import { fmtTime, toFa } from '../lib/format';
 import { toUrl } from '../lib/plugin';
-import { hashHue } from '../lib/format';
+import { useCoverColors } from '../lib/useCoverColors';
 import type { Track } from '../lib/types';
-
-/* ---------- رنگ غالب کاور ---------- */
-const domCache = new Map<string, string>();
-function useAmbient(url: string | undefined, fallbackHue: number) {
-  const [c, setC] = useState(() => (url && domCache.get(url)) || `hsl(${fallbackHue} 65% 40%)`);
-  useEffect(() => {
-    if (!url) {
-      setC(`hsl(${fallbackHue} 65% 40%)`);
-      return;
-    }
-    if (domCache.has(url)) return setC(domCache.get(url)!);
-    let dead = false;
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const cv = document.createElement('canvas');
-        cv.width = cv.height = 8;
-        const g = cv.getContext('2d', { willReadFrequently: true })!;
-        g.drawImage(img, 0, 0, 8, 8);
-        const d = g.getImageData(0, 0, 8, 8).data;
-        let r = 0, gg = 0, b = 0, n = 0;
-        for (let i = 0; i < d.length; i += 4) {
-          const mx = Math.max(d[i], d[i + 1], d[i + 2]);
-          const mn = Math.min(d[i], d[i + 1], d[i + 2]);
-          const w = 1 + (mx - mn) / 40; // رنگ‌های پرسیرتر وزن بیشتری دارند
-          r += d[i] * w; gg += d[i + 1] * w; b += d[i + 2] * w; n += w;
-        }
-        const col = `rgb(${Math.round(r / n)} ${Math.round(gg / n)} ${Math.round(b / n)})`;
-        domCache.set(url, col);
-        if (!dead) setC(col);
-      } catch {
-        /* tainted */
-      }
-    };
-    img.src = url;
-    return () => {
-      dead = true;
-    };
-  }, [url, fallbackHue]);
-  return c;
-}
 
 /* ---------- نوار پیشرفت ---------- */
 export function Seekbar() {
@@ -130,6 +89,11 @@ function MiniProgress() {
   );
 }
 
+function useNextTrack(): Track | undefined {
+  const id = usePlayer((s) => s.queue[s.index + 1] || (s.repeat === 2 && s.queue.length > 1 ? s.queue[0] : ''));
+  return useLib((s) => s.byId.get(id));
+}
+
 function useCurrent(): Track | undefined {
   const id = usePlayer((s) => s.currentId);
   return useLib((s) => s.byId.get(id));
@@ -142,21 +106,31 @@ export function MiniPlayer() {
   const buffering = usePlayer((s) => s.buffering);
   const toggle = usePlayer((s) => s.toggle);
   const next = usePlayer((s) => s.next);
+  const prev = usePlayer((s) => s.prev);
+  const upcoming = useNextTrack();
+  const path = useLib((s) => t ? (s.edits[t.key]?.cover ?? s.covers[t.id]) : undefined);
+  const [colorA, colorB] = useCoverColors(toUrl(path, true), t?.album || t?.title || '');
   if (!t) return null;
   return (
     <div className="glass relative mx-3 mb-2 flex items-center gap-3 overflow-hidden rounded-[22px] p-2 pe-3 shadow-2xl shadow-black/50">
       <button onClick={() => useUI.getState().open('nowPlaying')} className="flex min-w-0 flex-1 items-center gap-3 text-start">
-        <Cover track={t} size={46} radius={15} />
+        <span className="cover-glow shrink-0" style={{ '--cover-a': colorA, '--cover-b': colorB } as React.CSSProperties}>
+          <Cover track={t} size={46} radius={15} />
+        </span>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14.5px] font-bold">{t.title}</div>
           <div className="truncate text-xs text-white/55">{displayArtist(t)}</div>
+          {upcoming && <div className="truncate text-[10px] text-white/45">بعدی · {upcoming.title}</div>}
         </div>
       </button>
-      <button onClick={toggle} className="grid h-11 w-11 place-items-center rounded-full bg-white text-black active:scale-90 transition" aria-label="پخش/توقف">
+      <button onClick={prev} className="grid h-9 w-8 shrink-0 place-items-center text-white/80" aria-label="آهنگ قبلی">
+        <SkipBack size={20} fill="currentColor" />
+      </button>
+      <button onClick={toggle} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-black active:scale-90 transition" aria-label="پخش/توقف">
         {buffering ? <Loader2 size={20} className="animate-spin" /> : playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" className="ms-[-2px]" />}
       </button>
       <button onClick={next} className="grid h-10 w-9 place-items-center text-white/80" aria-label="بعدی">
-        <SkipForward size={22} fill="currentColor" className="scale-x-[-1]" />
+        <SkipForward size={22} fill="currentColor" />
       </button>
       <MiniProgress />
     </div>
@@ -227,7 +201,8 @@ export function NowPlaying() {
   const path = useLib((s) => (t ? (s.edits[t.key]?.cover ?? s.covers[t.id]) : undefined));
   const outputs = useOutputKind();
   const close = useUI((s) => s.close);
-  const color = useAmbient(toUrl(path, true), hashHue(t?.album || t?.artist || t?.title || ''));
+  const [colorA, colorB] = useCoverColors(toUrl(path, true), t?.album || t?.title || '');
+  const upcoming = useNextTrack();
   useEffect(() => {
     if (!t) useUI.getState().close();
   }, [t]);
@@ -235,10 +210,12 @@ export function NowPlaying() {
   const ui = useUI.getState();
   return (
     <div className="anim-np fixed inset-0 z-40 flex flex-col overflow-hidden bg-bg">
-      <div
-        className="absolute inset-0 transition-[background] duration-700"
-        style={{ background: `radial-gradient(130% 70% at 50% 0%, ${color} 0%, transparent 72%), linear-gradient(#07070d00, #07070d 85%)`, opacity: 0.75 }}
-      />
+      <div className="cover-atmosphere absolute inset-0 overflow-hidden pointer-events-none"
+        data-playing={p.playing}
+        style={{ '--cover-a': colorA, '--cover-b': colorB } as React.CSSProperties}>
+        <div className="cover-atmosphere-top" />
+        <div className="cover-atmosphere-bottom" />
+      </div>
       <div className="relative z-10 flex items-center justify-between px-4 pt-3">
         <button onClick={() => close()} className="grid h-11 w-11 place-items-center rounded-full bg-black/25" aria-label="بستن">
           <ChevronDown size={24} />
@@ -293,6 +270,7 @@ export function NowPlaying() {
           </button>
         </div>
 
+        {upcoming && <div className="mt-3 truncate text-xs text-white/55">آهنگ بعدی · {upcoming.title}</div>}
         <div className="mt-4 grid grid-cols-5 gap-2">
           <Action onClick={() => ui.open('speed')} active={p.speed !== 1} icon={<Gauge size={20} />} label={`${toFa(p.speed)}×`.replace('.', '٫')} />
           <Action onClick={() => ui.open('sleep')} active={!!p.sleepAt || p.sleepEnd} icon={<Moon size={20} />} label={<SleepLabel />} />

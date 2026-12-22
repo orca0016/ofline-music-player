@@ -24,20 +24,32 @@ interface UI {
 }
 
 let tid = 1;
+let pendingTab: Tab | null = null;
+let historyStarted = false;
+
+function pushLocation(tab: Tab, depth: number) {
+  history.pushState({ nava: true, tab, depth }, '');
+}
 
 export const useUI = create<UI>((set, get) => ({
   tab: 'home',
   layers: [],
   toasts: [],
   setTab: (tab) => {
-    // برگشت به ریشه هنگام تغییر تب
-    const n = get().layers.length;
-    if (n) history.go(-n);
+    const s = get();
+    if (s.tab === tab && !s.layers.length) return;
+    if (s.layers.length) {
+      pendingTab = tab;
+      history.go(-s.layers.length);
+      return;
+    }
+    pushLocation(tab, 0);
     set({ tab });
   },
   open: (kind, props) => {
-    const layers = [...get().layers, { kind, props }];
-    history.pushState({ depth: layers.length }, '');
+    const s = get();
+    const layers = [...s.layers, { kind, props }];
+    pushLocation(s.tab, layers.length);
     set({ layers });
   },
   replace: (kind, props) => {
@@ -45,8 +57,7 @@ export const useUI = create<UI>((set, get) => ({
     set({ layers: [...layers, { kind, props }] });
   },
   close: (n = 1) => {
-    const len = get().layers.length;
-    const k = Math.min(n, len);
+    const k = Math.min(n, get().layers.length);
     if (k > 0) history.go(-k);
   },
   toast: (msg, kind = 'ok') => {
@@ -57,9 +68,28 @@ export const useUI = create<UI>((set, get) => ({
 }));
 
 export function initHistory() {
-  history.replaceState({ depth: 0 }, '');
+  if (historyStarted) return;
+  historyStarted = true;
+  history.replaceState({ nava: true, tab: 'home', depth: 0 }, '');
   window.addEventListener('popstate', (e) => {
-    const depth = (e.state && typeof e.state.depth === 'number' ? e.state.depth : 0) as number;
-    useUI.setState((s) => (s.layers.length > depth ? { layers: s.layers.slice(0, depth) } : s));
+    const state = e.state;
+    const tab: Tab = state?.nava ? state.tab : 'home';
+    const depth = state?.nava && typeof state.depth === 'number' ? state.depth : 0;
+    useUI.setState((s) => ({ tab, layers: s.layers.slice(0, depth) }));
+    if (pendingTab && depth === 0) {
+      const next = pendingTab;
+      pendingTab = null;
+      if (next !== tab) {
+        pushLocation(next, 0);
+        useUI.setState({ tab: next });
+      }
+    }
+  });
+  window.addEventListener('nava-system-back', (e) => {
+    const s = useUI.getState();
+    if (s.layers.length || s.tab !== 'home') {
+      e.preventDefault();
+      history.back();
+    }
   });
 }
