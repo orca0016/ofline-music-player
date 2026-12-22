@@ -1,0 +1,101 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main, master]
+    paths-ignore:
+      - "**.md"
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Create Android project
+        run: npx cap add android
+
+      - name: Add native player (Media3 service, widget, plugin)
+        run: node scripts/patch-android.mjs
+
+      - name: Generate app icons
+        continue-on-error: true
+        run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#07070d' --iconBackgroundColorDark '#07070d'
+
+      - name: Sync web assets
+        run: npx cap sync android
+
+      - name: Prepare signing key
+        run: |
+          mkdir -p native/signing
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > native/signing/nava.keystore
+            echo "NAVA_STORE_PASS=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+            echo "NAVA_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
+            echo "NAVA_KEY_PASS=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          else
+            if [ ! -f native/signing/nava.keystore ]; then
+              echo "Generating a personal signing key (first run only)…"
+              keytool -genkeypair -v -keystore native/signing/nava.keystore -alias nava \
+                -keyalg RSA -keysize 2048 -validity 36500 \
+                -storepass nava-personal -keypass nava-personal -dname "CN=Nava Player, O=Personal"
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add -f native/signing/nava.keystore
+              git commit -m "chore: add personal signing key [skip ci]" || true
+              git push || echo "::warning::Could not push the key; updates may need uninstall/reinstall."
+            fi
+            echo "NAVA_STORE_PASS=nava-personal" >> "$GITHUB_ENV"
+            echo "NAVA_KEY_ALIAS=nava" >> "$GITHUB_ENV"
+            echo "NAVA_KEY_PASS=nava-personal" >> "$GITHUB_ENV"
+          fi
+          echo "NAVA_KEYSTORE=$GITHUB_WORKSPACE/native/signing/nava.keystore" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk out/Nava-player.apk
+          ls -lh out
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nava-player-apk
+          path: out/Nava-player.apk
+          retention-days: 90
+
+      - name: Publish GitHub Release (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: "Nava – latest APK"
+          body: "آخرین نسخه‌ی APK. فایل Nava-player.apk را دانلود و نصب کنید."
+          files: out/Nava-player.apk
+          prerelease: false

@@ -1,0 +1,10 @@
+{
+  "appId": "app.nava.player",
+  "appName": "نوا",
+  "webDir": "dist",
+  "backgroundColor": "#07070d",
+  "android": {
+    "allowMixedContent": false,
+    "adjustMarginsForEdgeToEdge": "disable"
+  }
+}
