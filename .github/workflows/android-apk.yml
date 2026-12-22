@@ -48,6 +48,9 @@ jobs:
         continue-on-error: true
         run: npx --yes @capacitor/assets generate --android --iconBackgroundColor '#07070d' --iconBackgroundColorDark '#07070d'
 
+      - name: Fix launcher icon resources
+        run: node scripts/fix-launcher-icons.mjs
+
       - name: Sync web assets
         run: npx cap sync android
 
