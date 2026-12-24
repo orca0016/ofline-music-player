@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { hashHue } from './format';
 
-type Colors = [string, string];
+export type Colors = [string, string, ...string[]];
 const cache = new Map<string, Colors>();
 
 function fallback(seed: string): Colors {
@@ -51,7 +51,12 @@ export function useCoverColors(url: string | undefined, seed: string): Colors {
         const distance = (v: number[]) => Math.hypot(...v.map((c, i) => c - first[i]));
         const second = ranked.find((v) => distance(v) > 65) || ranked[1] || first;
         const rgb = (v: number[]) => `rgb(${v.map(Math.round).join(' ')})`;
-        const result: Colors = [rgb(first), rgb(second)];
+        const chosen = [first, second];
+        for (const candidate of ranked) {
+          if (chosen.length >= 6) break;
+          if (chosen.every((v) => Math.hypot(...candidate.map((c, i) => c - v[i])) > 48)) chosen.push(candidate);
+        }
+        const result: Colors = [rgb(first), rgb(second), ...chosen.slice(2).map(rgb)];
         if (cache.size > 200) cache.clear();
         cache.set(url, result);
         if (!cancelled) setColors(result);

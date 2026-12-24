@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { isNative, Native } from '../lib/plugin';
 import { livePos } from '../store/player';
+import type { Colors } from '../lib/useCoverColors';
 
 const columns = Array.from({ length: 24 }, (_, i) => ({
   x: (i * 4.12 + ((i * 17) % 7) * .19) % 100,
@@ -8,7 +9,15 @@ const columns = Array.from({ length: 24 }, (_, i) => ({
   depth: .57 + ((i * 19) % 11) * .035,
 }));
 
-export function SoundLights({ trackId, playing }: { trackId: string; playing: boolean }) {
+function beamColor(palette: Colors, index: number) {
+  const position = ((index * 7) % columns.length) / (columns.length - 1) * (palette.length - 1);
+  const a = Math.floor(position);
+  const b = Math.min(palette.length - 1, a + 1);
+  const weight = Math.round((position - a) * 100);
+  return 'color-mix(in srgb, ' + palette[a] + ' ' + (100 - weight) + '%, ' + palette[b] + ')';
+}
+
+export function SoundLights({ trackId, playing, palette }: { trackId: string; playing: boolean; palette: Colors }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = root.current;
@@ -48,6 +57,6 @@ export function SoundLights({ trackId, playing }: { trackId: string; playing: bo
     return () => { live = false; window.clearInterval(timer); paint(); };
   }, [trackId, playing]);
   return <div ref={root} className="sound-lights" aria-hidden="true">
-    {columns.map((c, i) => <span key={i} style={{ left: c.x + '%', width: c.width + '%', '--depth': c.depth } as React.CSSProperties} />)}
+    {columns.map((c, i) => <span key={i} style={{ left: c.x + '%', width: c.width + '%', '--depth': c.depth, '--beam-color': beamColor(palette, i) } as React.CSSProperties} />)}
   </div>;
 }

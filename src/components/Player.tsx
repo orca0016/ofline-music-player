@@ -240,7 +240,8 @@ export function NowPlaying() {
   const outputs = useOutputKind();
   const privateCover = useLib((s) => !!s.settings.privateCover);
   const close = useUI((s) => s.close);
-  const [colorA, colorB] = useCoverColors(toUrl(path, true), t?.album || t?.title || '');
+  const coverColors = useCoverColors(toUrl(path, true), t?.album || t?.title || '');
+  const [colorA, colorB] = coverColors;
   const upcoming = useNextTrack();
   useEffect(() => {
     if (!t) useUI.getState().close();
@@ -253,7 +254,7 @@ export function NowPlaying() {
         data-playing={p.playing}
         style={{ '--cover-a': colorA, '--cover-b': colorB } as React.CSSProperties}>
         <div className="cover-atmosphere-top" />
-        <SoundLights trackId={t.id} playing={p.playing} />
+        <SoundLights trackId={t.id} playing={p.playing} palette={coverColors} />
         <div className="cover-atmosphere-bottom" />
       </div>
       <div className="relative z-10 flex items-center justify-between px-4 pt-3">

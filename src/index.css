@@ -318,14 +318,12 @@ input[type="range"].nava-range::-webkit-slider-thumb {
 .sound-lights > span {
   position: absolute; top: 0; height: 100%; transform-origin: top center;
   --level: 0;
-  background: linear-gradient(to bottom, var(--cover-a), transparent 92%);
+  background: linear-gradient(to bottom, var(--beam-color, var(--cover-a)), transparent 92%);
   opacity: calc(.12 + var(--level) * .68);
   transform: scaleY(calc(var(--depth) * (.22 + var(--level) * .78)));
   transition: transform 170ms ease-out, opacity 170ms ease-out;
 }
-.sound-lights > span:nth-child(3n + 2) {
-  background: linear-gradient(to bottom, var(--cover-b), transparent 90%);
-}
+
 .cover-atmosphere-top { opacity: .24; }
 .eclipse-rays {
   background: conic-gradient(from 13deg, transparent 0deg, var(--cover-a) 19deg, transparent 29deg,
