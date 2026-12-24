@@ -40,6 +40,8 @@ export interface NativePlayerPlugin {
   setSpeed(o: { speed: number }): Promise<void>;
   setRepeat(o: { mode: number }): Promise<void>;
   getState(): Promise<EngineState>;
+  setSystemAppearance(o: { light: boolean; coverColor?: string }): Promise<void>;
+  getCoverPixels(o: { path: string }): Promise<{ pixels: number[] }>;
   getCoverSpectrum(o: { id: string; startMs: number }): Promise<{ frames: number[][] }>;
   getQueueIds(): Promise<{ ids: string[] }>;
   getOutputs(): Promise<{ devices: OutputDevice[] }>;

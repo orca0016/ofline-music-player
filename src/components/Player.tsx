@@ -1,5 +1,5 @@
 import { SoundLights } from './SoundLights';
-import { EclipseGlow } from './EclipseGlow';
+import { useResolvedTheme, setSystemBars } from '../lib/appearance';
 import { MarqueeTitle } from './MarqueeTitle';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -12,7 +12,7 @@ import { useLib, displayArtist } from '../store/library';
 import { useUI } from '../store/ui';
 import { fmtTime, toFa } from '../lib/format';
 import { toUrl } from '../lib/plugin';
-import { useCoverColors } from '../lib/useCoverColors';
+import { loadCoverPalette, useCoverColors } from '../lib/useCoverColors';
 import type { Track } from '../lib/types';
 
 /* ---------- نوار پیشرفت ---------- */
@@ -112,7 +112,7 @@ export function MiniPlayer() {
   const prev = usePlayer((s) => s.prev);
   const upcoming = useNextTrack();
   const path = useLib((s) => t ? (s.edits[t.key]?.cover ?? s.covers[t.id]) : undefined);
-  const [colorA, colorB] = useCoverColors(toUrl(path, true), t?.album || t?.title || '');
+  const [colorA, colorB] = useCoverColors(toUrl(path, true), t?.album || t?.title || '', path);
   if (!t) return null;
   return (
     <div className="glass relative mx-3 mb-2 flex items-center gap-3 overflow-hidden rounded-[22px] p-2 pe-3 shadow-2xl shadow-black/50">
@@ -144,8 +144,7 @@ export function MiniPlayer() {
 
 /* ---------- کاور قابل‌کشیدن ---------- */
 function SwipeCover({ t, privateCover, togglePrivacy }: { t: Track; privateCover: boolean; togglePrivacy: () => void }) {
-  const el = useRef<HTMLDivElement>(null);
-  const st = useRef({ x0: 0, dx: 0, down: false, suppressClick: false });
+  const gesture = useRef({ x: 0, dx: 0, down: false, suppressClick: false });
   const direction = useRef(1);
   const index = usePlayer(s => s.index);
   const previous = useRef({ id: t.id, index });
@@ -153,59 +152,39 @@ function SwipeCover({ t, privateCover, togglePrivacy }: { t: Track; privateCover
     direction.current = index < previous.current.index ? -1 : 1;
     previous.current = { id: t.id, index };
   }
-  const animation = useRef<Animation | null>(null);
-  const playing = usePlayer((s) => s.playing);
-  useEffect(() => () => { animation.current?.cancel(); }, []);
-  const finish = (cancel = false) => {
-    if (!st.current.down) return;
-    const dx = st.current.dx;
-    st.current.down = false;
-    st.current.suppressClick = Math.abs(dx) > 8;
-    const node = el.current;
-    if (!node) return;
-    if (!cancel && Math.abs(dx) > 65) {
-      direction.current = dx < 0 ? 1 : -1;
-      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const move = node.animate([
-        { transform: node.style.transform || 'none', opacity: 1 },
-        { transform: 'translateX(' + (dx < 0 ? '-48%' : '48%') + ')', opacity: 0 }
-      ], { duration: reduced ? 0 : 160, easing: 'ease-in', fill: 'forwards' });
-      animation.current = move;
-      move.onfinish = () => {
-        const p = usePlayer.getState();
-        if (dx < 0) p.next(); else p.prev();
-        move.cancel();
-        node.style.transform = '';
-        node.style.transition = '';
-      };
-    } else {
-      node.style.transition = 'transform .24s cubic-bezier(.2,.8,.2,1)';
-      node.style.transform = '';
+  const playing = usePlayer(s => s.playing);
+  const finish = (node: HTMLDivElement, cancel = false) => {
+    const g = gesture.current;
+    if (!g.down) return;
+    g.down = false;
+    g.suppressClick = Math.abs(g.dx) > 8;
+    node.style.transition = 'transform .16s ease-out';
+    node.style.transform = playing ? 'scale(1)' : 'scale(.94)';
+    if (!cancel && Math.abs(g.dx) > 60) {
+      const p = usePlayer.getState();
+      if (g.dx < 0) p.next(); else p.prev();
     }
   };
   return <div
-    ref={el}
-    role="button" tabIndex={0}
-    aria-label={privateCover ? 'نمایش کاور' : 'پنهان کردن کاور'}
-    aria-pressed={privateCover}
+    role="button" tabIndex={0} aria-pressed={privateCover}
+    aria-label={privateCover ? 'نمایش کاور' : 'تغییر حالت حریم خصوصی کاور'}
     className="swipe-cover touch-pan-y"
     style={{ transform: playing ? 'scale(1)' : 'scale(.94)' }}
     onPointerDown={(e) => {
-      if (animation.current?.playState === 'running') return;
-      st.current = { x0: e.clientX, dx: 0, down: true, suppressClick: false };
+      gesture.current = { x: e.clientX, dx: 0, down: true, suppressClick: false };
       e.currentTarget.style.transition = 'none';
       e.currentTarget.setPointerCapture(e.pointerId);
     }}
     onPointerMove={(e) => {
-      if (!st.current.down) return;
-      const dx = e.clientX - st.current.x0;
-      st.current.dx = dx;
-      e.currentTarget.style.transform = 'translateX(' + dx + 'px) rotate(' + dx / 45 + 'deg)';
+      if (!gesture.current.down) return;
+      const dx = e.clientX - gesture.current.x;
+      gesture.current.dx = dx;
+      e.currentTarget.style.transform = 'translate3d(' + dx + 'px,0,0) rotate(' + dx / 65 + 'deg)';
     }}
-    onPointerUp={() => finish()}
-    onPointerCancel={() => finish(true)}
-    onClick={() => { if (!st.current.suppressClick) togglePrivacy(); st.current.suppressClick = false; }}
-    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePrivacy(); } }}
+    onPointerUp={e => finish(e.currentTarget)}
+    onPointerCancel={e => finish(e.currentTarget, true)}
+    onClick={() => { if (!gesture.current.suppressClick) togglePrivacy(); gesture.current.suppressClick = false; }}
+    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePrivacy(); } }}
   >
     <div key={t.id} className={'cover-entry ' + (direction.current > 0 ? 'cover-entry-next' : 'cover-entry-prev')}>
       <div className={'cover-art ' + (privateCover ? 'cover-private' : '')}>
@@ -240,9 +219,32 @@ export function NowPlaying() {
   const outputs = useOutputKind();
   const privateCover = useLib((s) => !!s.settings.privateCover);
   const close = useUI((s) => s.close);
-  const coverColors = useCoverColors(toUrl(path, true), t?.album || t?.title || '');
+  const coverColors = useCoverColors(toUrl(path, true), t?.album || t?.title || '', path);
   const [colorA, colorB] = coverColors;
   const upcoming = useNextTrack();
+  const theme = useResolvedTheme();
+  const covers = useLib(s => s.covers);
+  const edits = useLib(s => s.edits);
+  const byId = useLib(s => s.byId);
+  useEffect(() => {
+    const images: HTMLImageElement[] = [];
+    for (const id of [p.queue[p.index - 1], p.queue[p.index], p.queue[p.index + 1]]) {
+      const track = byId.get(id);
+      if (!track) continue;
+      const path = edits[track.key]?.cover ?? covers[id];
+      const small = toUrl(path, true);
+      if (small) void loadCoverPalette(small, path);
+      const url = toUrl(path);
+      if (!url) continue;
+      const image = new Image();
+      image.src = url;
+      void image.decode().catch(() => {});
+      images.push(image);
+    }
+    return () => { images.length = 0; };
+  }, [p.queue, p.index, byId, covers, edits]);
+  useEffect(() => { setSystemBars(theme === 'light', colorA); }, [theme, colorA]);
+  useEffect(() => () => setSystemBars(theme === 'light'), [theme]);
   useEffect(() => {
     if (!t) useUI.getState().close();
   }, [t]);
@@ -252,7 +254,7 @@ export function NowPlaying() {
     <div className="anim-np fixed inset-0 z-40 flex flex-col overflow-hidden bg-bg">
       <div className="cover-atmosphere absolute inset-0 overflow-hidden pointer-events-none"
         data-playing={p.playing}
-        style={{ '--cover-a': colorA, '--cover-b': colorB } as React.CSSProperties}>
+        style={{ '--cover-a': colorA, '--cover-b': colorB, '--cover-c': coverColors[2] || colorB } as React.CSSProperties}>
         <div className="cover-atmosphere-top" />
         <SoundLights trackId={t.id} playing={p.playing} palette={coverColors} />
         <div className="cover-atmosphere-bottom" />
@@ -271,9 +273,9 @@ export function NowPlaying() {
       </div>
 
       <div className="relative z-10 flex flex-1 items-center justify-center">
-        <EclipseGlow playing={p.playing} colors={[colorA, colorB]}>
+        <div className="player-cover">
           <SwipeCover t={t} privateCover={privateCover} togglePrivacy={() => useLib.getState().updateSettings({ privateCover: !privateCover })} />
-        </EclipseGlow>
+        </div>
       </div>
 
       <div className="relative z-10 px-6 pb-5">

@@ -74,6 +74,7 @@ export interface Backup {
 }
 
 export interface Settings {
+  theme?: 'dark' | 'light' | 'system';
   privateCover?: boolean;
   pauseOnNoisy: boolean;
   minDuration: number; // ثانیه

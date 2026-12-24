@@ -33,7 +33,7 @@ export const Cover = memo(function Cover({
       <img
         src={url}
         alt=""
-        loading="lazy"
+        loading={big ? "eager" : "lazy"}
         decoding="async"
         draggable={false}
         onError={() => (failed ? setBigFailed(true) : setFailed(true))}

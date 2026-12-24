@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useResolvedTheme } from '../lib/appearance';
 import { BatteryCharging, Database, Download, FolderSearch, HardDrive, ListMusic, Loader2, RefreshCcw, Speaker, Timer, Trash2, FolderCog, Radar, Info } from 'lucide-react';
 import { Row, SectionTitle, Sheet, Switch, Chip } from '../components/ui';
 import { useLib } from '../store/library';
@@ -40,6 +41,7 @@ export function FoldersSheet() {
 
 export default function Settings() {
   const settings = useLib((s) => s.settings);
+  const resolvedTheme = useResolvedTheme();
   const scanning = useLib((s) => s.scanning);
   const total = useLib((s) => s.raw.length);
   const demo = useLib((s) => s.demoMode);
@@ -60,6 +62,16 @@ export default function Settings() {
       <h1 className="text-[26px] font-black">تنظیمات</h1>
       <p className="text-xs text-white/45">همه‌چیز آفلاین، بدون حساب کاربری و بدون ردیابی</p>
 
+      <SectionTitle>ظاهر</SectionTitle>
+      <div className="card rounded-3xl p-4">
+        <div className="mb-3 text-sm font-bold">تم برنامه</div>
+        <div className="flex gap-2">
+          {([['dark', 'تیره'], ['light', 'روشن'], ['system', 'سیستم']] as const).map(([key, label]) => (
+            <Chip key={key} active={(settings.theme || 'dark') === key} onClick={() => useLib.getState().updateSettings({ theme: key })}>{label}</Chip>
+          ))}
+        </div>
+        <p className="mt-2 text-xs text-white/50">تم فعلی {resolvedTheme === 'light' ? 'روشن' : 'تیره'} است</p>
+      </div>
       <SectionTitle>پخش</SectionTitle>
       <div className="card rounded-3xl p-1.5">
         <Row icon={<Speaker size={20} />} title="خروجی صدا" desc="بلندگو، هدفون، بلوتوث، USB…" onClick={() => ui.open('output')} />

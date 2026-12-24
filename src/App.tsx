@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useAppearance } from './lib/appearance';
 import { BellRing, Home as HomeIcon, Library as LibIcon, ListMusic, Settings as SettingsIcon, ShieldCheck, Stethoscope, Music4 } from 'lucide-react';
 import Home from './pages/Home';
 import Library from './pages/Library';
@@ -98,6 +99,7 @@ function StartupError() {
 }
 
 export default function App() {
+  useAppearance();
   const status = useLib((s) => s.status);
   const tab = useUI((s) => s.tab);
   const setTab = useUI((s) => s.setTab);
@@ -153,7 +155,7 @@ export default function App() {
         )}
       </main>
 
-      <div className="absolute inset-x-0 bottom-0 z-30 pt-3" style={{ background: 'linear-gradient(transparent, rgba(7,7,13,.9) 40%)' }}>
+      <div className="absolute inset-x-0 bottom-0 z-30 pt-3" style={{ background: 'var(--nav-fade)' }}>
         {hasMini && <MiniPlayer />}
         <nav className="glass mx-3 mb-3 grid grid-cols-5 rounded-[24px] p-1.5">
           {TABS.map(({ id, label, Icon }) => (

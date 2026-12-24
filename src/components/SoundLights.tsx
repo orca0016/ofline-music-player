@@ -30,7 +30,7 @@ export function SoundLights({ trackId, playing, palette }: { trackId: string; pl
     const paint = (levels?: number[]) => {
       for (let i = 0; i < columns.length; i++) {
         const node = el.children[i] as HTMLElement | undefined;
-        if (node) node.style.setProperty('--level', String(levels?.[i] ?? 0));
+        if (node) node.style.setProperty('--level', String(Math.pow(Math.max(0, levels?.[(i * 7) % columns.length] ?? 0), .58)));
       }
     };
     if (!playing) { paint(); return; }

@@ -79,6 +79,78 @@ import java.util.concurrent.atomic.AtomicBoolean;
         })
 public class NativePlayerPlugin extends Plugin implements PlayerHolder.Sink {
 
+    @PluginMethod
+    public void setSystemAppearance(PluginCall call) {
+        onMain(call, () -> {
+            boolean light = Boolean.TRUE.equals(call.getBoolean("light", false));
+            int base = light ? 0xfff5f3fa : 0xff07070d;
+            int status = base;
+            String color = call.getString("coverColor", "");
+            try {
+                if (color.matches("#[0-9a-fA-F]{6}")) {
+                    int cover = android.graphics.Color.parseColor(color);
+                    float amount = light ? .16f : .30f;
+                    status = android.graphics.Color.rgb(
+                        (int) (android.graphics.Color.red(base) * (1 - amount) + android.graphics.Color.red(cover) * amount),
+                        (int) (android.graphics.Color.green(base) * (1 - amount) + android.graphics.Color.green(cover) * amount),
+                        (int) (android.graphics.Color.blue(base) * (1 - amount) + android.graphics.Color.blue(cover) * amount));
+                }
+            } catch (Exception ignored) {}
+            android.view.Window window = getActivity().getWindow();
+            window.setStatusBarColor(android.graphics.Color.TRANSPARENT);
+            window.setNavigationBarColor(base);
+            if (Build.VERSION.SDK_INT >= 29) {
+                window.setStatusBarContrastEnforced(false);
+                window.setNavigationBarContrastEnforced(false);
+            }
+            androidx.core.view.WindowInsetsControllerCompat bars =
+                androidx.core.view.WindowCompat.getInsetsController(window, window.getDecorView());
+            bars.setAppearanceLightStatusBars(light);
+            bars.setAppearanceLightNavigationBars(light);
+            getActivity().findViewById(android.R.id.content).setBackgroundColor(status);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void getCoverPixels(PluginCall call) {
+        String path = call.getString("path", "");
+        new Thread(() -> {
+            JSObject result = new JSObject();
+            JSArray pixels = new JSArray();
+            Bitmap decoded = null;
+            Bitmap scaled = null;
+            try {
+                File file = new File(path).getCanonicalFile();
+                File root = coverDir.getCanonicalFile();
+                if (!file.getPath().startsWith(root.getPath() + File.separator) || !file.isFile()) {
+                    call.reject("Cover unavailable"); return;
+                }
+                BitmapFactory.Options options = new BitmapFactory.Options();
+                options.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(file.getPath(), options);
+                options.inSampleSize = 1;
+                while (options.outWidth / options.inSampleSize > 128 || options.outHeight / options.inSampleSize > 128) {
+                    options.inSampleSize *= 2;
+                }
+                options.inJustDecodeBounds = false;
+                decoded = BitmapFactory.decodeFile(file.getPath(), options);
+                if (decoded == null) { call.reject("Cover unavailable"); return; }
+                scaled = Bitmap.createScaledBitmap(decoded, 48, 48, true);
+                int[] data = new int[48 * 48];
+                scaled.getPixels(data, 0, 48, 0, 0, 48, 48);
+                for (int color : data) pixels.put((Object) color);
+                result.put("pixels", pixels);
+                call.resolve(result);
+            } catch (Exception e) {
+                call.reject("Cover unavailable");
+            } finally {
+                if (scaled != null && scaled != decoded) scaled.recycle();
+                if (decoded != null) decoded.recycle();
+            }
+        }, "nava-cover-palette").start();
+    }
+
     // Read a bounded window from the library file. Playback is never reconfigured.
     private final java.util.concurrent.ExecutorService spectrumWorker =
             java.util.concurrent.Executors.newSingleThreadExecutor();

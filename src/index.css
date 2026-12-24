@@ -339,3 +339,48 @@ input[type="range"].nava-range::-webkit-slider-thumb {
   background: linear-gradient(145deg, #24213735, transparent 45%, #19172540);
 }
 @media (prefers-reduced-motion: reduce) { .sound-lights > span { transition: none; } }
+
+/* Player lighting */
+.player-cover { width: min(80vw, 40dvh); aspect-ratio: 1; position: relative; }
+.cover-entry { animation-duration: 180ms; }
+@keyframes cover-enter-next { from { opacity: .7; transform: translateX(5%) scale(.99); } to { opacity: 1; transform: none; } }
+@keyframes cover-enter-prev { from { opacity: .7; transform: translateX(-5%) scale(.99); } to { opacity: 1; transform: none; } }
+.cover-atmosphere-bottom {
+  display: block; position: absolute; inset: auto -12% 0; height: 57%; opacity: .32;
+  background: linear-gradient(to top, var(--cover-b), transparent 82%),
+    radial-gradient(ellipse at 32% 100%, var(--cover-a), transparent 65%),
+    radial-gradient(ellipse at 82% 100%, var(--cover-c, var(--cover-b)), transparent 57%);
+  pointer-events: none;
+}
+.cover-atmosphere[data-playing="true"] .cover-atmosphere-bottom { animation: none; }
+.cover-private > img { filter: blur(8px); transform: scale(1.055); }
+.sound-lights {
+  inset: -2% 0 auto; height: 55%; overflow: hidden;
+  filter: none; -webkit-mask-image: none; mask-image: none;
+}
+.sound-lights > span {
+  --level: 0; background: none; opacity: min(1, calc(var(--level) * 3.2));
+  transform: scaleY(calc(var(--depth) * var(--level) * 1.65));
+  transition: transform 390ms cubic-bezier(.15,.7,.25,1), opacity 390ms ease-out;
+  will-change: transform, opacity;
+}
+.sound-lights > span::before, .sound-lights > span::after {
+  content: ""; position: absolute; top: 0; pointer-events: none;
+}
+.sound-lights > span::before {
+  inset: 0;
+  background: linear-gradient(to bottom, var(--beam-color), var(--beam-color) 20%, transparent 94%);
+  clip-path: polygon(0 0,100% 0,94% 24%,78% 50%,60% 70%,51% 100%,38% 72%,19% 46%,8% 23%);
+  filter: blur(4px);
+}
+.sound-lights > span:nth-child(3n)::before {
+  clip-path: polygon(0 0,100% 0,91% 31%,73% 55%,56% 78%,45% 100%,34% 72%,13% 41%);
+}
+.sound-lights > span::after {
+  left: 47%; width: 7%; height: 94%;
+  background: linear-gradient(to bottom, transparent 22%, var(--beam-color) 52%, transparent 100%);
+  filter: blur(1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sound-lights > span { transition: none; will-change: auto; }
+}
