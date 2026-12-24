@@ -307,3 +307,37 @@ input[type="range"].nava-range::-webkit-slider-thumb {
 @media (prefers-reduced-motion: no-preference) {
   .eclipse-cover[data-playing="true"] .eclipse-light { animation: eclipse-breathe 3.8s ease-in-out infinite; }
 }
+
+/* Diffuse, individually driven light columns at the top of the player. */
+.sound-lights {
+  position: absolute; inset: -5% -3% auto; height: 45%; pointer-events: none;
+  filter: blur(7px); overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 22%, transparent 95%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 22%, transparent 95%);
+}
+.sound-lights > span {
+  position: absolute; top: 0; height: 100%; transform-origin: top center;
+  --level: 0;
+  background: linear-gradient(to bottom, var(--cover-a), transparent 92%);
+  opacity: calc(.12 + var(--level) * .68);
+  transform: scaleY(calc(var(--depth) * (.22 + var(--level) * .78)));
+  transition: transform 170ms ease-out, opacity 170ms ease-out;
+}
+.sound-lights > span:nth-child(3n + 2) {
+  background: linear-gradient(to bottom, var(--cover-b), transparent 90%);
+}
+.cover-atmosphere-top { opacity: .24; }
+.eclipse-rays {
+  background: conic-gradient(from 13deg, transparent 0deg, var(--cover-a) 19deg, transparent 29deg,
+    var(--cover-b) 58deg, transparent 72deg 100deg, var(--cover-a) 119deg, transparent 137deg,
+    var(--cover-b) 163deg, transparent 188deg 214deg, var(--cover-a) 231deg, transparent 253deg,
+    var(--cover-b) 285deg, transparent 302deg 325deg, var(--cover-a) 346deg, transparent 360deg);
+  filter: blur(8px);
+}
+.eclipse-cover[data-playing="true"] .eclipse-rays,
+.eclipse-cover[data-playing="true"] .eclipse-light { animation: none; }
+.cover-private > img { filter: blur(6px); transform: scale(1.04); }
+.cover-private .cover-privacy-layer {
+  background: linear-gradient(145deg, #24213735, transparent 45%, #19172540);
+}
+@media (prefers-reduced-motion: reduce) { .sound-lights > span { transition: none; } }

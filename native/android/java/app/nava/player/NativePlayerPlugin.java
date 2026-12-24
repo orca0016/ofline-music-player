@@ -79,6 +79,62 @@ import java.util.concurrent.atomic.AtomicBoolean;
         })
 public class NativePlayerPlugin extends Plugin implements PlayerHolder.Sink {
 
+    // Read a bounded window from the library file. Playback is never reconfigured.
+    private final java.util.concurrent.ExecutorService spectrumWorker =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.atomic.AtomicLong spectrumRequest = new java.util.concurrent.atomic.AtomicLong();
+    private final java.util.LinkedHashMap<String, float[][]> spectrumCache =
+            new java.util.LinkedHashMap<String, float[][]>(8, .75f, true) {
+                @Override protected boolean removeEldestEntry(Map.Entry<String, float[][]> e) { return size() > 6; }
+            };
+
+    @PluginMethod
+    public void getCoverSpectrum(PluginCall call) {
+        String id = call.getString("id", "");
+        Integer start = call.getInt("startMs", 0);
+        if (!id.matches("[0-9]+") || start == null || start < 0) {
+            JSObject empty = new JSObject();
+            empty.put("frames", new JSArray());
+            call.resolve(empty);
+            return;
+        }
+        long request = spectrumRequest.incrementAndGet();
+        try {
+            spectrumWorker.execute(() -> {
+                try { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); } catch (Exception ignored) {}
+                JSObject result = new JSObject();
+                JSArray frames = new JSArray();
+                try {
+                    String key = id + ":" + start;
+                    float[][] values = spectrumCache.get(key);
+                    if (values == null && request == spectrumRequest.get()) {
+                        values = CoverSpectrum.analyze(getContext(), uriFor(id), start,
+                                () -> request != spectrumRequest.get() || Thread.currentThread().isInterrupted());
+                        if (values != null) spectrumCache.put(key, values);
+                    }
+                    if (values != null) {
+                        for (float[] frame : values) {
+                            JSArray row = new JSArray();
+                            for (float value : frame) row.put((Object) value);
+                            frames.put((Object) row);
+                        }
+                    }
+                } catch (Exception ignored) {}
+                result.put("frames", frames);
+                call.resolve(result);
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            JSObject empty = new JSObject();
+            empty.put("frames", new JSArray());
+            call.resolve(empty);
+        }
+    }
+
+    private void closeSpectrumWorker() {
+        spectrumRequest.incrementAndGet();
+        spectrumWorker.shutdownNow();
+    }
+
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, String> paths = new ConcurrentHashMap<>();
     private File coverDir;
@@ -122,6 +178,7 @@ public class NativePlayerPlugin extends Plugin implements PlayerHolder.Sink {
 
     @Override
     protected void handleOnDestroy() {
+        closeSpectrumWorker();
         try {
             AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
             if (deviceCb != null) am.unregisterAudioDeviceCallback(deviceCb);
