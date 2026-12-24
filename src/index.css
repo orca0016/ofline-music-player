@@ -299,3 +299,11 @@ input[type="range"].nava-range::-webkit-slider-thumb {
 .cover-private > img { filter: blur(32px); transform: scale(1.25); }
 .cover-private .cover-privacy-layer { background: radial-gradient(ellipse at 25% 20%, var(--cover-a), transparent 75%), linear-gradient(145deg, #242137b0, var(--cover-b), #191725c9); }
 @media (prefers-reduced-motion: reduce) { .cover-art > img { transition: none; } }
+
+@keyframes eclipse-breathe {
+  0%, 100% { transform: scale(.98); opacity: .64; }
+  50% { transform: scale(1.05); opacity: .85; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .eclipse-cover[data-playing="true"] .eclipse-light { animation: eclipse-breathe 3.8s ease-in-out infinite; }
+}

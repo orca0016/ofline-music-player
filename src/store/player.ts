@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { engine } from '../lib/engine';
-import { isNative } from '../lib/plugin';
+import { isNative, Native } from '../lib/plugin';
+import { useUI } from './ui';
 import type { EngineState, QueueItem, Track } from '../lib/types';
 import { coverPathOf, useLib } from './library';
 
@@ -317,6 +318,7 @@ export function startPlayerSync() {
   if (started) return;
   started = true;
   engine.onState((s) => usePlayer.getState().applyState(s));
+  if (isNative) void Native.addListener('error', () => useUI.getState().toast('پخش این فایل متوقف شد. می‌توانید آهنگ دیگری انتخاب کنید.', 'err'));
   window.setInterval(() => {
     if (usePlayer.getState().playing) {
       persistResume();

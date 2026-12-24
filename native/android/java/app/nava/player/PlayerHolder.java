@@ -63,7 +63,7 @@ public final class PlayerHolder {
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .build();
-            player = new ExoPlayer.Builder(app, new CoverAudioRenderer(app))
+            player = new ExoPlayer.Builder(app)
                     .setAudioAttributes(aa, true)
                     .setHandleAudioBecomingNoisy(sp.getBoolean("noisy", true))
                     .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -310,13 +310,8 @@ public final class PlayerHolder {
 
         @Override
         public void onPlayerError(PlaybackException error) {
-            // فایل خراب یا حذف‌شده: برو آهنگ بعدی
-            if (player == null) return;
-            if (player.hasNextMediaItem()) {
-                player.seekToNextMediaItem();
-                player.prepare();
-                player.play();
-            }
+            // Stop on a playback error instead of advancing through the entire queue.
+            if (player != null) player.pause();
             if (sink != null) {
                 JSObject o = new JSObject();
                 o.put("message", String.valueOf(error.getMessage()));
