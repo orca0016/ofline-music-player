@@ -38,6 +38,8 @@ export interface Playlist {
   keys: string[];
   createdAt: number;
   auto?: string;
+  color?: string;
+  icon?: string;
 }
 
 export interface SmartRules {
@@ -72,6 +74,7 @@ export interface Backup {
 }
 
 export interface Settings {
+  privateCover?: boolean;
   pauseOnNoisy: boolean;
   minDuration: number; // ثانیه
   excluded: string[]; // پوشه‌های حذف‌شده

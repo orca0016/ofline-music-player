@@ -63,7 +63,7 @@ public final class PlayerHolder {
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .build();
-            player = new ExoPlayer.Builder(app)
+            player = new ExoPlayer.Builder(app, new CoverAudioRenderer(app))
                     .setAudioAttributes(aa, true)
                     .setHandleAudioBecomingNoisy(sp.getBoolean("noisy", true))
                     .setWakeMode(C.WAKE_MODE_LOCAL)

@@ -1,3 +1,4 @@
+import { PlaylistBadge } from '../lib/playlistAppearance';
 import { useMemo } from 'react';
 import { Clock, FolderTree, Headphones, Heart, ImageOff, ListMusic, Plus, Sparkles, TrendingUp, Wand2, EyeOff, Sliders } from 'lucide-react';
 import { SectionTitle } from '../components/ui';
@@ -87,7 +88,7 @@ export default function Lists() {
         <div className="space-y-2">
           {playlists.map((p) => (
             <button key={p.id} onClick={() => ui.open('detail', { type: 'playlist', id: p.id })} className="card flex w-full items-center gap-3 rounded-2xl p-3.5 text-start active:scale-[0.99] transition">
-              <span className="grid h-11 w-11 place-items-center rounded-xl bg-white/8 text-white/80"><ListMusic size={20} /></span>
+              <PlaylistBadge color={p.color} icon={p.icon} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-bold">{p.name}</span>
                 <span className="text-xs text-white/45">{fmtNum(p.keys.filter((k) => byKey.has(k)).length)} آهنگ{p.auto ? ' • خودکار' : ''}</span>

@@ -1,7 +1,8 @@
+import { EclipseGlow } from './EclipseGlow';
 import { MarqueeTitle } from './MarqueeTitle';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Bluetooth, ChevronDown, Headphones, Heart, ImagePlus, ListMusic, Moon, Pause, Play, Repeat, Repeat1, Shuffle,
+  Bluetooth, ChevronDown, Headphones, Heart, ImagePlus, ListMusic, ListPlus, Moon, Pause, Play, Repeat, Repeat1, Shuffle,
   SkipBack, SkipForward, Speaker, Gauge, MoreVertical, Loader2,
 } from 'lucide-react';
 import { Cover, useRaf } from './ui';
@@ -121,7 +122,7 @@ export function MiniPlayer() {
         <div className="min-w-0 flex-1">
           <MarqueeTitle text={t.title} className="text-[14.5px] font-bold" />
           <div className="truncate text-xs text-white/55">{displayArtist(t)}</div>
-          {upcoming && <MarqueeTitle text={`بعدی · ${upcoming.title}`} className="text-[10px] text-white/45" />}
+        {upcoming && <MarqueeTitle text={`بعدی · ${upcoming.title}`} className="text-[10px] text-white/45" />}
         </div>
       </button>
       <div dir="ltr" className="flex shrink-0 items-center gap-2">
@@ -141,44 +142,77 @@ export function MiniPlayer() {
 }
 
 /* ---------- کاور قابل‌کشیدن ---------- */
-function SwipeCover({ t }: { t: Track }) {
+function SwipeCover({ t, privateCover, togglePrivacy }: { t: Track; privateCover: boolean; togglePrivacy: () => void }) {
   const el = useRef<HTMLDivElement>(null);
-  const st = useRef({ x0: 0, dx: 0, down: false });
+  const st = useRef({ x0: 0, dx: 0, down: false, suppressClick: false });
+  const direction = useRef(1);
+  const index = usePlayer(s => s.index);
+  const previous = useRef({ id: t.id, index });
+  if (previous.current.id !== t.id) {
+    direction.current = index < previous.current.index ? -1 : 1;
+    previous.current = { id: t.id, index };
+  }
+  const animation = useRef<Animation | null>(null);
   const playing = usePlayer((s) => s.playing);
-  const go = (dx: number) => {
-    const p = usePlayer.getState();
-    if (dx < 0) p.next();
-    else p.prev();
+  useEffect(() => () => { animation.current?.cancel(); }, []);
+  const finish = (cancel = false) => {
+    if (!st.current.down) return;
+    const dx = st.current.dx;
+    st.current.down = false;
+    st.current.suppressClick = Math.abs(dx) > 8;
+    const node = el.current;
+    if (!node) return;
+    if (!cancel && Math.abs(dx) > 65) {
+      direction.current = dx < 0 ? 1 : -1;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const move = node.animate([
+        { transform: node.style.transform || 'none', opacity: 1 },
+        { transform: 'translateX(' + (dx < 0 ? '-48%' : '48%') + ')', opacity: 0 }
+      ], { duration: reduced ? 0 : 160, easing: 'ease-in', fill: 'forwards' });
+      animation.current = move;
+      move.onfinish = () => {
+        const p = usePlayer.getState();
+        if (dx < 0) p.next(); else p.prev();
+        move.cancel();
+        node.style.transform = '';
+        node.style.transition = '';
+      };
+    } else {
+      node.style.transition = 'transform .24s cubic-bezier(.2,.8,.2,1)';
+      node.style.transform = '';
+    }
   };
-  return (
-    <div
-      ref={el}
-      className="aspect-square w-[min(80vw,40dvh)] touch-pan-y"
-      style={{ transition: 'transform .25s cubic-bezier(.2,.9,.25,1)', transform: playing ? 'scale(1)' : 'scale(0.9)' }}
-      onPointerDown={(e) => {
-        st.current = { x0: e.clientX, dx: 0, down: true };
-        el.current!.style.transition = 'none';
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        if (!st.current.down) return;
-        const dx = e.clientX - st.current.x0;
-        st.current.dx = dx;
-        el.current!.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg) scale(1)`;
-      }}
-      onPointerUp={() => {
-        const { dx } = st.current;
-        st.current.down = false;
-        el.current!.style.transition = '';
-        el.current!.style.transform = '';
-        if (Math.abs(dx) > 80) go(dx);
-      }}
-    >
-      <div className="h-full w-full overflow-hidden rounded-[30px] shadow-[0_30px_70px_-20px_rgba(0,0,0,0.9)]">
+  return <div
+    ref={el}
+    role="button" tabIndex={0}
+    aria-label={privateCover ? 'نمایش کاور' : 'پنهان کردن کاور'}
+    aria-pressed={privateCover}
+    className="swipe-cover touch-pan-y"
+    style={{ transform: playing ? 'scale(1)' : 'scale(.94)' }}
+    onPointerDown={(e) => {
+      if (animation.current?.playState === 'running') return;
+      st.current = { x0: e.clientX, dx: 0, down: true, suppressClick: false };
+      e.currentTarget.style.transition = 'none';
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }}
+    onPointerMove={(e) => {
+      if (!st.current.down) return;
+      const dx = e.clientX - st.current.x0;
+      st.current.dx = dx;
+      e.currentTarget.style.transform = 'translateX(' + dx + 'px) rotate(' + dx / 45 + 'deg)';
+    }}
+    onPointerUp={() => finish()}
+    onPointerCancel={() => finish(true)}
+    onClick={() => { if (!st.current.suppressClick) togglePrivacy(); st.current.suppressClick = false; }}
+    onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePrivacy(); } }}
+  >
+    <div key={t.id} className={'cover-entry ' + (direction.current > 0 ? 'cover-entry-next' : 'cover-entry-prev')}>
+      <div className={'cover-art ' + (privateCover ? 'cover-private' : '')}>
         <Cover track={t} size="100%" radius={30} big />
+        <div className="cover-privacy-layer" aria-hidden="true" />
       </div>
     </div>
-  );
+  </div>;
 }
 
 function SleepLabel() {
@@ -203,6 +237,7 @@ export function NowPlaying() {
   const fav = useLib((s) => (t ? s.favs.includes(t.key) : false));
   const path = useLib((s) => (t ? (s.edits[t.key]?.cover ?? s.covers[t.id]) : undefined));
   const outputs = useOutputKind();
+  const privateCover = useLib((s) => !!s.settings.privateCover);
   const close = useUI((s) => s.close);
   const [colorA, colorB] = useCoverColors(toUrl(path, true), t?.album || t?.title || '');
   const upcoming = useNextTrack();
@@ -233,7 +268,9 @@ export function NowPlaying() {
       </div>
 
       <div className="relative z-10 flex flex-1 items-center justify-center">
-        <SwipeCover t={t} />
+        <EclipseGlow playing={p.playing} colors={[colorA, colorB]}>
+          <SwipeCover t={t} privateCover={privateCover} togglePrivacy={() => useLib.getState().updateSettings({ privateCover: !privateCover })} />
+        </EclipseGlow>
       </div>
 
       <div className="relative z-10 px-6 pb-5">
@@ -273,6 +310,7 @@ export function NowPlaying() {
           </button>
         </div>
 
+        <button onClick={() => ui.open('addToPlaylist', { ids: [t.id] })} className="mt-2 flex items-center gap-2 text-sm text-white/75" aria-label="افزودن به پلی‌لیست"><ListPlus size={19} /> افزودن به پلی‌لیست</button>
         {upcoming && <MarqueeTitle text={`آهنگ بعدی · ${upcoming.title}`} className="mt-3 text-xs text-white/55" />}
         <div className="mt-4 grid grid-cols-5 gap-2">
           <Action onClick={() => ui.open('speed')} active={p.speed !== 1} icon={<Gauge size={20} />} label={`${toFa(p.speed)}×`.replace('.', '٫')} />

@@ -1,3 +1,4 @@
+import { PlaylistAppearancePicker } from '../lib/playlistAppearance';
 import { MarqueeTitle } from '../components/MarqueeTitle';
 import { useMemo, useState } from 'react';
 import { Pencil, Play, Shuffle, Trash2, X, Check, Plus } from 'lucide-react';
@@ -145,13 +146,15 @@ export function Detail(p: DetailProps) {
 export function PlaylistMenu({ id }: { id: string }) {
   const pl = useLib((s) => s.playlists.find((x) => x.id === id));
   const [name, setName] = useState(pl?.name || '');
+  const [appearance, setAppearance] = useState<{ color?: string; icon?: string }>({ color: pl?.color, icon: pl?.icon });
   if (!pl) return null;
   const ui = useUI.getState();
   return (
     <Sheet title="ویرایش پلی‌لیست">
       <input value={name} onChange={(e) => setName(e.target.value)} className="mb-3 w-full rounded-2xl bg-white/7 px-4 py-3 text-[15px] outline-none focus:ring-2 focus:ring-accent/60" />
+      <PlaylistAppearancePicker value={appearance} onChange={setAppearance} />
       <div className="grid grid-cols-2 gap-3">
-        <Btn variant="primary" onClick={() => { useLib.getState().renamePlaylist(id, name.trim() || pl.name); ui.close(); }}>ذخیره نام</Btn>
+        <Btn variant="primary" onClick={() => { useLib.getState().renamePlaylist(id, name.trim() || pl.name); useLib.getState().updatePlaylistAppearance(id, appearance); ui.close(); }}>ذخیره</Btn>
         <Btn onClick={() => void exportM3U(pl.name, pl.keys)}>خروجی M3U</Btn>
         <Btn variant="danger" className="col-span-2" onClick={() => { useLib.getState().deletePlaylist(id); ui.close(2); ui.toast('پلی‌لیست حذف شد'); }}>
           <Trash2 size={17} /> حذف پلی‌لیست
@@ -193,11 +196,13 @@ export async function saveText(fileName: string, text: string) {
 /* ---------- ساخت پلی‌لیست ---------- */
 export function NewPlaylist() {
   const [name, setName] = useState('');
+  const [appearance, setAppearance] = useState<{ color?: string; icon?: string }>({});
   const ui = useUI.getState();
   return (
     <Sheet title="پلی‌لیست جدید">
       <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="نام پلی‌لیست…" className="mb-4 w-full rounded-2xl bg-white/7 px-4 py-3.5 text-[15px] outline-none placeholder:text-white/35 focus:ring-2 focus:ring-accent/60" />
-      <Btn variant="primary" className="w-full" disabled={!name.trim()} onClick={() => { useLib.getState().addPlaylist(name.trim(), []); ui.close(); ui.toast('پلی‌لیست ساخته شد'); }}>
+      <PlaylistAppearancePicker value={appearance} onChange={setAppearance} />
+      <Btn variant="primary" className="w-full" disabled={!name.trim()} onClick={() => { const lib = useLib.getState(); const id = lib.addPlaylist(name.trim(), []); lib.updatePlaylistAppearance(id, appearance); ui.close(); ui.toast('پلی‌لیست ساخته شد'); }}>
         <Plus size={18} /> ساخت
       </Btn>
     </Sheet>

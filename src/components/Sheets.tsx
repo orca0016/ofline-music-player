@@ -1,3 +1,4 @@
+import { PlaylistBadge } from '../lib/playlistAppearance';
 import { MarqueeTitle } from './MarqueeTitle';
 import { useState } from 'react';
 import {
@@ -161,7 +162,7 @@ export function AddToPlaylist({ ids }: { ids: string[] }) {
       {playlists.map((p) => (
         <Row
           key={p.id}
-          icon={<ListPlus size={20} />}
+          icon={<PlaylistBadge color={p.color} icon={p.icon} />}
           title={p.name}
           desc={`${fmtNum(p.keys.length)} آهنگ`}
           onClick={() => {

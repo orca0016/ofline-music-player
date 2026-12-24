@@ -103,6 +103,7 @@ interface Lib extends UserData {
   savePos: (key: string, pos: number) => void;
   updateSettings: (p: Partial<Settings>) => void;
   addPlaylist: (name: string, keys: string[], auto?: string) => string;
+  updatePlaylistAppearance: (id: string, appearance: { color?: string; icon?: string }) => void;
   renamePlaylist: (id: string, name: string) => void;
   deletePlaylist: (id: string) => void;
   addToPlaylist: (id: string, keys: string[]) => void;
@@ -344,6 +345,7 @@ export const useLib = create<Lib>((set, get) => {
       set({ playlists: [...get().playlists, { id, name, keys, createdAt: Date.now(), auto }] });
       return id;
     },
+    updatePlaylistAppearance: (id, appearance) => set({ playlists: get().playlists.map(p => p.id === id ? { ...p, ...appearance } : p) }),
     renamePlaylist: (id, name) => set({ playlists: get().playlists.map((p) => (p.id === id ? { ...p, name } : p)) }),
     deletePlaylist: (id) => set({ playlists: get().playlists.filter((p) => p.id !== id) }),
     addToPlaylist: (id, keys) =>

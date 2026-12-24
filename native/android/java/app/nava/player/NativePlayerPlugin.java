@@ -78,6 +78,19 @@ import java.util.concurrent.atomic.AtomicBoolean;
                 @Permission(alias = "notifications", strings = {Manifest.permission.POST_NOTIFICATIONS})
         })
 public class NativePlayerPlugin extends Plugin implements PlayerHolder.Sink {
+    @PluginMethod
+    public void setCoverMeter(PluginCall call) {
+        CoverAudioRenderer.active = Boolean.TRUE.equals(call.getBoolean("active", false));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void getCoverLevel(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("level", CoverAudioRenderer.currentLevel());
+        call.resolve(result);
+    }
+
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, String> paths = new ConcurrentHashMap<>();
