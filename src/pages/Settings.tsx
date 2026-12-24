@@ -71,6 +71,11 @@ export default function Settings() {
           ))}
         </div>
         <p className="mt-2 text-xs text-white/50">تم فعلی {resolvedTheme === 'light' ? 'روشن' : 'تیره'} است</p>
+        <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+          <div><div className="text-sm font-bold">نور هماهنگ با موسیقی</div>
+            <p className="text-xs text-white/50">نمایش ستون‌های نور در پلیر</p></div>
+          <Switch on={settings.soundLights !== false} onChange={v => useLib.getState().updateSettings({ soundLights: v })} />
+        </div>
       </div>
       <SectionTitle>پخش</SectionTitle>
       <div className="card rounded-3xl p-1.5">

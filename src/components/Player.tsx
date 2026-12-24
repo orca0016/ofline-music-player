@@ -143,26 +143,22 @@ export function MiniPlayer() {
 }
 
 /* ---------- کاور قابل‌کشیدن ---------- */
-function SwipeCover({ t, privateCover, togglePrivacy }: { t: Track; privateCover: boolean; togglePrivacy: () => void }) {
-  const gesture = useRef({ x: 0, dx: 0, down: false, suppressClick: false });
-  const direction = useRef(1);
-  const index = usePlayer(s => s.index);
-  const previous = useRef({ id: t.id, index });
-  if (previous.current.id !== t.id) {
-    direction.current = index < previous.current.index ? -1 : 1;
-    previous.current = { id: t.id, index };
-  }
+function SwipeCover({ queue, index, privateCover, togglePrivacy, onStep }: {
+  queue: string[]; index: number; privateCover: boolean; togglePrivacy: () => void; onStep: (index: number) => void;
+}) {
+  const tracks = useLib(s => s.byId);
   const playing = usePlayer(s => s.playing);
+  const gesture = useRef({ x: 0, dx: 0, down: false, suppressClick: false });
   const finish = (node: HTMLDivElement, cancel = false) => {
     const g = gesture.current;
     if (!g.down) return;
     g.down = false;
     g.suppressClick = Math.abs(g.dx) > 8;
-    node.style.transition = 'transform .16s ease-out';
-    node.style.transform = playing ? 'scale(1)' : 'scale(.94)';
-    if (!cancel && Math.abs(g.dx) > 60) {
-      const p = usePlayer.getState();
-      if (g.dx < 0) p.next(); else p.prev();
+    delete node.dataset.dragging;
+    node.style.setProperty('--drag-x', '0px');
+    if (!cancel && Math.abs(g.dx) > 50) {
+      const target = index + (g.dx < 0 ? 1 : -1);
+      if (target >= 0 && target < queue.length) onStep(target);
     }
   };
   return <div
@@ -170,28 +166,34 @@ function SwipeCover({ t, privateCover, togglePrivacy }: { t: Track; privateCover
     aria-label={privateCover ? 'نمایش کاور' : 'تغییر حالت حریم خصوصی کاور'}
     className="swipe-cover touch-pan-y"
     style={{ transform: playing ? 'scale(1)' : 'scale(.94)' }}
-    onPointerDown={(e) => {
+    onPointerDown={e => {
       gesture.current = { x: e.clientX, dx: 0, down: true, suppressClick: false };
-      e.currentTarget.style.transition = 'none';
+      e.currentTarget.dataset.dragging = 'true';
       e.currentTarget.setPointerCapture(e.pointerId);
     }}
-    onPointerMove={(e) => {
+    onPointerMove={e => {
       if (!gesture.current.down) return;
-      const dx = e.clientX - gesture.current.x;
+      let dx = e.clientX - gesture.current.x;
+      if ((index <= 0 && dx > 0) || (index >= queue.length - 1 && dx < 0)) dx *= .18;
       gesture.current.dx = dx;
-      e.currentTarget.style.transform = 'translate3d(' + dx + 'px,0,0) rotate(' + dx / 65 + 'deg)';
+      e.currentTarget.style.setProperty('--drag-x', dx + 'px');
     }}
     onPointerUp={e => finish(e.currentTarget)}
     onPointerCancel={e => finish(e.currentTarget, true)}
     onClick={() => { if (!gesture.current.suppressClick) togglePrivacy(); gesture.current.suppressClick = false; }}
     onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); togglePrivacy(); } }}
   >
-    <div key={t.id} className={'cover-entry ' + (direction.current > 0 ? 'cover-entry-next' : 'cover-entry-prev')}>
-      <div className={'cover-art ' + (privateCover ? 'cover-private' : '')}>
-        <Cover track={t} size="100%" radius={30} big />
-        <div className="cover-privacy-layer" aria-hidden="true" />
-      </div>
-    </div>
+    {[index - 1, index, index + 1].filter(i => i >= 0 && i < queue.length).map(i => {
+      const track = tracks.get(queue[i]);
+      if (!track) return null;
+      return <div key={i + ':' + track.id} className="cover-slide" aria-hidden={i !== index}
+        style={{ '--offset': i - index } as React.CSSProperties}>
+        <div className={'cover-art ' + (privateCover ? 'cover-private' : '')}>
+          <Cover track={track} size="100%" radius={30} big />
+          <div className="cover-privacy-layer" aria-hidden="true" />
+        </div>
+      </div>;
+    })}
   </div>;
 }
 
@@ -212,8 +214,23 @@ function SleepLabel() {
 
 /* ---------- پخش‌کننده‌ی تمام‌صفحه ---------- */
 export function NowPlaying() {
-  const t = useCurrent();
+  const actual = useCurrent();
   const p = usePlayer();
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const displayIndex = previewIndex ?? p.index;
+  const t = useLib(s => s.byId.get(p.queue[displayIndex])) || actual;
+  const soundLights = useLib(s => s.settings.soundLights !== false);
+  useEffect(() => {
+    if (previewIndex === null) return;
+    if (p.index === previewIndex) { setPreviewIndex(null); return; }
+    const timer = window.setTimeout(() => setPreviewIndex(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [p.index, previewIndex]);
+  const stepTo = (index: number) => {
+    if (index < 0 || index >= p.queue.length) return;
+    setPreviewIndex(index);
+    p.skipTo(index);
+  };
   const fav = useLib((s) => (t ? s.favs.includes(t.key) : false));
   const path = useLib((s) => (t ? (s.edits[t.key]?.cover ?? s.covers[t.id]) : undefined));
   const outputs = useOutputKind();
@@ -221,14 +238,14 @@ export function NowPlaying() {
   const close = useUI((s) => s.close);
   const coverColors = useCoverColors(toUrl(path, true), t?.album || t?.title || '', path);
   const [colorA, colorB] = coverColors;
-  const upcoming = useNextTrack();
+  const upcoming = useLib(s => s.byId.get(p.queue[displayIndex + 1] || (p.repeat === 2 ? p.queue[0] : '')));
   const theme = useResolvedTheme();
   const covers = useLib(s => s.covers);
   const edits = useLib(s => s.edits);
   const byId = useLib(s => s.byId);
   useEffect(() => {
     const images: HTMLImageElement[] = [];
-    for (const id of [p.queue[p.index - 1], p.queue[p.index], p.queue[p.index + 1]]) {
+    for (const id of [p.queue[displayIndex - 1], p.queue[displayIndex], p.queue[displayIndex + 1]]) {
       const track = byId.get(id);
       if (!track) continue;
       const path = edits[track.key]?.cover ?? covers[id];
@@ -242,7 +259,7 @@ export function NowPlaying() {
       images.push(image);
     }
     return () => { images.length = 0; };
-  }, [p.queue, p.index, byId, covers, edits]);
+  }, [p.queue, displayIndex, byId, covers, edits]);
   useEffect(() => { setSystemBars(theme === 'light', colorA); }, [theme, colorA]);
   useEffect(() => () => setSystemBars(theme === 'light'), [theme]);
   useEffect(() => {
@@ -256,7 +273,7 @@ export function NowPlaying() {
         data-playing={p.playing}
         style={{ '--cover-a': colorA, '--cover-b': colorB, '--cover-c': coverColors[2] || colorB } as React.CSSProperties}>
         <div className="cover-atmosphere-top" />
-        <SoundLights trackId={t.id} playing={p.playing} palette={coverColors} />
+        {soundLights && <SoundLights trackId={actual?.id || t.id} playing={p.playing} palette={coverColors} />}
         <div className="cover-atmosphere-bottom" />
       </div>
       <div className="relative z-10 flex items-center justify-between px-4 pt-3">
@@ -274,7 +291,7 @@ export function NowPlaying() {
 
       <div className="relative z-10 flex flex-1 items-center justify-center">
         <div className="player-cover">
-          <SwipeCover t={t} privateCover={privateCover} togglePrivacy={() => useLib.getState().updateSettings({ privateCover: !privateCover })} />
+          <SwipeCover queue={p.queue} index={displayIndex} onStep={stepTo} privateCover={privateCover} togglePrivacy={() => useLib.getState().updateSettings({ privateCover: !privateCover })} />
         </div>
       </div>
 

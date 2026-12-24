@@ -76,6 +76,7 @@ export interface Backup {
 export interface Settings {
   theme?: 'dark' | 'light' | 'system';
   privateCover?: boolean;
+  soundLights?: boolean;
   pauseOnNoisy: boolean;
   minDuration: number; // ثانیه
   excluded: string[]; // پوشه‌های حذف‌شده
