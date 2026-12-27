@@ -1,6 +1,7 @@
 import { SoundLights } from './SoundLights';
 import { useResolvedTheme, setSystemBars } from '../lib/appearance';
 import { MarqueeTitle } from './MarqueeTitle';
+import { useSwipeDismiss } from '../lib/useSwipeDismiss';
 import { useEffect, useRef, useState } from 'react';
 import {
   Bluetooth, ChevronDown, Headphones, Heart, ImagePlus, ListMusic, ListPlus, Moon, Pause, Play, Repeat, Repeat1, Shuffle,
@@ -111,15 +112,11 @@ export function MiniPlayer() {
   const next = usePlayer((s) => s.next);
   const prev = usePlayer((s) => s.prev);
   const upcoming = useNextTrack();
-  const path = useLib((s) => t ? (s.edits[t.key]?.cover ?? s.covers[t.id]) : undefined);
-  const [colorA, colorB] = useCoverColors(toUrl(path, true), t?.album || t?.title || '', path);
   if (!t) return null;
   return (
     <div className="glass relative mx-3 mb-2 flex items-center gap-3 overflow-hidden rounded-[22px] p-2 pe-3 shadow-2xl shadow-black/50">
       <button onClick={() => useUI.getState().open('nowPlaying')} className="flex min-w-0 flex-1 items-center gap-3 text-start">
-        <span className="cover-glow shrink-0" style={{ '--cover-a': colorA, '--cover-b': colorB } as React.CSSProperties}>
-          <Cover track={t} size={46} radius={15} />
-        </span>
+        <span className="shrink-0"><Cover track={t} size={46} radius={15} /></span>
         <div className="min-w-0 flex-1">
           <MarqueeTitle text={t.title} className="text-[14.5px] font-bold" />
           <div className="truncate text-xs text-white/55">{displayArtist(t)}</div>
@@ -236,6 +233,7 @@ export function NowPlaying() {
   const outputs = useOutputKind();
   const privateCover = useLib((s) => !!s.settings.privateCover);
   const close = useUI((s) => s.close);
+  const swipeDismiss = useSwipeDismiss(() => close(), 'page');
   const coverColors = useCoverColors(toUrl(path, true), t?.album || t?.title || '', path);
   const [colorA, colorB] = coverColors;
   const upcoming = useLib(s => s.byId.get(p.queue[displayIndex + 1] || (p.repeat === 2 ? p.queue[0] : '')));
@@ -268,7 +266,7 @@ export function NowPlaying() {
   if (!t) return null;
   const ui = useUI.getState();
   return (
-    <div className="anim-np fixed inset-0 z-40 flex flex-col overflow-hidden bg-bg">
+    <div ref={swipeDismiss} className="anim-np fixed inset-0 z-40 flex flex-col overflow-hidden bg-bg">
       <div className="cover-atmosphere absolute inset-0 overflow-hidden pointer-events-none"
         data-playing={p.playing}
         style={{ '--cover-a': colorA, '--cover-b': colorB, '--cover-c': coverColors[2] || colorB } as React.CSSProperties}>
@@ -276,7 +274,7 @@ export function NowPlaying() {
         {soundLights && <SoundLights trackId={actual?.id || t.id} playing={p.playing} palette={coverColors} />}
         <div className="cover-atmosphere-bottom" />
       </div>
-      <div className="relative z-10 flex items-center justify-between px-4 pt-3">
+      <div data-dismiss-handle className="relative z-10 flex items-center justify-between px-4 pt-3">
         <button onClick={() => close()} className="grid h-11 w-11 place-items-center rounded-full bg-black/25" aria-label="بستن">
           <ChevronDown size={24} />
         </button>

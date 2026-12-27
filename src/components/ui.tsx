@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MarqueeTitle } from './MarqueeTitle';
+import { useSwipeDismiss } from '../lib/useSwipeDismiss';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowRight, Music2, X } from 'lucide-react';
 import { useLib } from '../store/library';
@@ -51,7 +52,7 @@ export const Cover = memo(function Cover({
       className={`relative shrink-0 overflow-hidden flex items-center justify-center ${className}`}
     >
       <div className="absolute -top-1/4 -left-1/4 h-3/4 w-3/4 rounded-full bg-white/10" />
-      <Music2 size={dim ? dim * 0.42 : 40} className="relative text-white/70" strokeWidth={1.8} />
+      <Music2 size={dim ? dim * 0.42 : 40} className="relative" style={{ color: "#fff" }} strokeWidth={1.8} />
     </div>
   );
 });
@@ -69,9 +70,11 @@ export function EqBars({ playing }: { playing: boolean }) {
 /* ---------------- Sheet / Page ---------------- */
 export function Sheet({ title, children, tall = false, footer }: { title?: string; children: ReactNode; tall?: boolean; footer?: ReactNode }) {
   const close = useUI((s) => s.close);
+  const swipe = useSwipeDismiss(() => close(), 'sheet');
   return (
     <div className="fixed inset-0 z-50 flex items-end anim-fade" style={{ background: 'rgba(0,0,0,0.62)' }} onClick={() => close()}>
       <div
+        ref={swipe} role="dialog" aria-modal="true" aria-label={title || 'پنجره'}
         onClick={(e) => e.stopPropagation()}
         className={`anim-sheet w-full rounded-t-[28px] bg-[#14141f] border-t border-white/10 flex flex-col ${tall ? 'h-[88%]' : 'max-h-[88%]'}`}
       >
@@ -93,10 +96,11 @@ export function Sheet({ title, children, tall = false, footer }: { title?: strin
 
 export function Page({ title, children, actions, subtitle }: { title: string; subtitle?: string; children: ReactNode; actions?: ReactNode }) {
   const close = useUI((s) => s.close);
+  const swipe = useSwipeDismiss(() => close(), 'page');
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-bg anim-page">
+    <div ref={swipe} className="fixed inset-0 z-40 flex flex-col bg-bg anim-page">
       <div className="aurora" />
-      <div className="relative z-10 flex items-center gap-2 px-4 pb-2 pt-3">
+      <div data-dismiss-handle className="relative z-10 flex items-center gap-2 px-4 pb-2 pt-3">
         <button onClick={() => close()} className="grid h-10 w-10 place-items-center rounded-full bg-white/7" aria-label="بازگشت">
           <ArrowRight size={20} />
         </button>

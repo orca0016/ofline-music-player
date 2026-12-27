@@ -96,7 +96,7 @@ export default function MusicFinder() {
   return (
     <Page title="تشخیص آهنگ" subtitle="شناسایی موسیقی محیط و فایل">
       <div className="h-full overflow-y-auto px-5 pb-10 pt-2">
-        <div className="card rounded-3xl p-4">
+        <div className="google-frame"><div className="google-frame-inner p-4">
           <p className="mb-4 text-sm leading-7 text-white/65">۱۲ ثانیه از آهنگی که در محیط پخش می‌شود ضبط می‌شود و برای شناسایی به سرویس انتخابی ارسال می‌شود.</p>
           <div className="grid grid-cols-2 gap-3">
             <Btn variant="primary" disabled={!!busy} onClick={() => void run('record')}><Mic size={19} /> ضبط محیط</Btn>
@@ -116,7 +116,7 @@ export default function MusicFinder() {
             const sample = lastSample.current;
             if (sample) void processSample(sample).finally(() => setBusy(null));
           }}>تلاش دوباره با همین نمونه</Btn>}
-        </div>
+        </div></div>
 
         <button onClick={() => setSettings(!settings)} className="my-4 flex w-full items-center gap-2 rounded-2xl bg-white/6 px-4 py-3 text-sm font-bold">
           <Settings2 size={18} /> تنظیمات سرویس تشخیص

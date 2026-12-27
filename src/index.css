@@ -416,3 +416,52 @@ input[type="range"].nava-range::-webkit-slider-thumb {
 @media (prefers-reduced-motion: reduce) {
   .cover-slide { transition: none; will-change: auto; }
 }
+
+/* Music discovery */
+.explore-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px;
+  grid-auto-rows: calc((100vw - 55px) / 4); grid-auto-flow: row dense;
+}
+.explore-tile {
+  position: relative; min-width: 0; overflow: hidden; border-radius: 17px;
+  background: var(--color-surface2); isolation: isolate;
+  transition: transform 160ms ease;
+}
+.explore-tile:active { transform: scale(.97); }
+.explore-square { grid-column: span 2; grid-row: span 2; }
+.explore-wide { grid-column: span 4; grid-row: span 2; }
+.explore-small { grid-column: span 2; grid-row: span 1; }
+.explore-caption {
+  position: absolute; inset: auto 0 0; z-index: 1;
+  display: flex; align-items: end; gap: 7px; padding: 22px 10px 10px;
+  background: linear-gradient(transparent, rgba(0,0,0,.78));
+}
+.explore-caption, .explore-caption * { color: #fff !important; }
+.explore-small .explore-caption { padding: 12px 8px 7px; }
+.explore-small .explore-caption > span:last-child { display: none; }
+
+/* Rotating Google-colored frame */
+.google-frame {
+  position: relative; isolation: isolate; overflow: hidden;
+  padding: 2px; border-radius: 20px;
+  box-shadow: -2px 0 13px rgba(66,133,244,.23), 3px 2px 13px rgba(234,67,53,.17),
+    0 4px 12px rgba(52,168,83,.13);
+}
+.google-frame::before {
+  content: ""; position: absolute; z-index: -1; inset: -150%;
+  background: conic-gradient(from 25deg, #4285f4, #34a853 23%, #fbbc05 43%, #ea4335 66%, #4285f4 88%);
+  animation: google-frame-turn 7s linear infinite;
+}
+.google-frame-inner {
+  position: relative; border-radius: 18px; background: var(--color-surface);
+}
+@keyframes google-frame-turn { to { transform: rotate(360deg); } }
+html[data-theme="light"] .continue-play { background: #fff !important; color: #30234f !important; }
+.cover-glow::before { content: none; }
+.anim-sheet { overscroll-behavior: contain; }
+.anim-sheet > .overflow-y-auto { overscroll-behavior-y: contain; }
+[data-dismiss-handle] { touch-action: none; }
+@media (prefers-reduced-motion: reduce) {
+  .google-frame::before { animation: none; }
+  .explore-tile { transition: none; }
+}

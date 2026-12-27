@@ -159,19 +159,34 @@ export function AddToPlaylist({ ids }: { ids: string[] }) {
         </Btn>
       </div>
       {playlists.length === 0 && <p className="py-6 text-center text-sm text-white/45">هنوز پلی‌لیستی ندارید</p>}
-      {playlists.map((p) => (
-        <Row
-          key={p.id}
-          icon={<PlaylistBadge color={p.color} icon={p.icon} />}
-          title={p.name}
-          desc={`${fmtNum(p.keys.length)} آهنگ`}
-          onClick={() => {
-            useLib.getState().addToPlaylist(p.id, keysOf());
-            ui.close();
-            ui.toast(`به «${p.name}» اضافه شد`);
-          }}
-        />
-      ))}
+      {playlists.map((p) => {
+        const keys = [...new Set(keysOf())];
+        const present = keys.filter(k => p.keys.includes(k));
+        const complete = keys.length > 0 && present.length === keys.length;
+        return <div key={p.id} className="flex items-center gap-1">
+          <div className="min-w-0 flex-1">
+            <Row
+              icon={<PlaylistBadge color={p.color} icon={p.icon} />}
+              title={p.name}
+              desc={fmtNum(p.keys.length) + ' آهنگ' + (complete ? ' · از قبل موجود' : present.length ? ' · بخشی موجود است' : '')}
+              right={present.length > 0 ? <Check size={19} className="shrink-0 text-mint" /> : undefined}
+              onClick={() => {
+                if (complete) { ui.toast('از قبل در این پلی‌لیست است', 'warn'); return; }
+                useLib.getState().addToPlaylist(p.id, keys);
+                ui.close();
+                ui.toast('به «' + p.name + '» اضافه شد');
+              }}
+            />
+          </div>
+          {present.length > 0 && <button aria-label={'حذف آهنگ از ' + p.name}
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-red-400 bg-red-500/10"
+            onClick={() => {
+              const lib = useLib.getState();
+              for (const key of present) lib.removeFromPlaylist(p.id, key);
+              ui.toast('از «' + p.name + '» حذف شد');
+            }}><Trash2 size={18} /></button>}
+        </div>;
+      })}
     </Sheet>
   );
 }

@@ -1,3 +1,4 @@
+import { ExploreMusic } from '../components/ExploreMusic';
 import { MarqueeTitle } from '../components/MarqueeTitle';
 import { AudioLines } from 'lucide-react';
 import { useMemo } from 'react';
@@ -86,10 +87,13 @@ export default function Home() {
         )}
       </div>
 
-      <button onClick={() => useUI.getState().open('finder')} className="card mb-4 flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-start">
+      {recent.length > 0 && <HRow title={newIds.length ? `تازه‌ها (${fmtNum(newIds.length)} جدید)` : 'تازه‌ها'}
+        list={recent} onAll={() => useUI.getState().open('detail', { type: 'builtin', id: 'recent' })} />}
+
+      <div className="google-frame mb-4"><button onClick={() => useUI.getState().open('finder')} className="google-frame-inner flex w-full items-center gap-3 px-4 py-3 text-start">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent/20 text-accent"><AudioLines size={21} /></span>
         <span className="flex-1"><span className="block text-sm font-bold">تشخیص آهنگ</span><span className="text-xs text-white/50">ضبط محیط یا انتخاب فایل</span></span>
-      </button>
+      </button></div>
 
       {cur ? (
         <div className="relative overflow-hidden rounded-[28px] p-4" style={{ background: 'linear-gradient(135deg, rgba(143,115,255,.35), rgba(255,77,157,.22))', border: '1px solid rgba(255,255,255,.1)' }}>
@@ -101,7 +105,7 @@ export default function Home() {
               <div className="truncate text-sm text-white/65">{displayArtist(cur)}</div>
               <div className="mt-1 text-xs text-white/45">{fmtTime(cur.duration)}</div>
             </div>
-            <button onClick={toggle} className="grid h-14 w-14 place-items-center rounded-full bg-white text-black active:scale-90 transition" aria-label="پخش">
+            <button onClick={toggle} className="continue-play grid h-14 w-14 place-items-center rounded-full bg-white text-black active:scale-90 transition" aria-label="پخش">
               <Play size={24} fill="currentColor" className={playing ? 'hidden' : 'ms-[-2px]'} />
               {playing && <span className="flex gap-1"><i className="h-5 w-1.5 rounded bg-black" /><i className="h-5 w-1.5 rounded bg-black" /></span>}
             </button>
@@ -119,6 +123,8 @@ export default function Home() {
           <Shuffle size={30} />
         </button>
       )}
+
+      <ExploreMusic />
 
       <div className="mt-4 grid grid-cols-3 gap-2.5">
         {[
@@ -145,13 +151,7 @@ export default function Home() {
       </button>
 
       <HRow title="پرپخش‌ترین‌ها" list={most} plays={(t) => stats[t.key]?.plays || 0} onAll={() => useUI.getState().open('detail', { type: 'builtin', id: 'most' })} />
-      {recent.length > 0 && (
-        <HRow
-          title={newIds.length ? `تازه‌ها (${fmtNum(newIds.length)} جدید)` : 'تازه‌ها'}
-          list={recent}
-          onAll={() => useUI.getState().open('detail', { type: 'builtin', id: 'recent' })}
-        />
-      )}
+
       {most.length === 0 && (
         <div className="card mt-6 flex items-start gap-3 rounded-2xl p-4 text-sm leading-7 text-white/55">
           <Sparkles size={20} className="mt-1 shrink-0 text-amber" />
