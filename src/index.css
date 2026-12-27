@@ -441,27 +441,33 @@ input[type="range"].nava-range::-webkit-slider-thumb {
 .explore-small .explore-caption > span:last-child { display: none; }
 
 /* Rotating Google-colored frame */
+@property --google-frame-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
 .google-frame {
-  position: relative; isolation: isolate; overflow: hidden;
-  padding: 2px; border-radius: 20px;
+  --google-frame-angle: 0deg;
+  position: relative; isolation: isolate;
+  padding: 0; border: 2px solid transparent; border-radius: 20px;
+  background:
+    linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
+    conic-gradient(from var(--google-frame-angle),
+      #4285f4 0deg, #34a853 90deg, #fbbc05 180deg, #ea4335 270deg, #4285f4 360deg) border-box;
   box-shadow: -2px 0 13px rgba(66,133,244,.23), 3px 2px 13px rgba(234,67,53,.17),
     0 4px 12px rgba(52,168,83,.13);
-}
-.google-frame::before {
-  content: ""; position: absolute; z-index: -1; inset: -150%;
-  background: conic-gradient(from 25deg, #4285f4, #34a853 23%, #fbbc05 43%, #ea4335 66%, #4285f4 88%);
   animation: google-frame-turn 7s linear infinite;
 }
 .google-frame-inner {
-  position: relative; border-radius: 18px; background: var(--color-surface);
+  position: relative; border-radius: 17px; background: var(--color-surface);
 }
-@keyframes google-frame-turn { to { transform: rotate(360deg); } }
+@keyframes google-frame-turn { to { --google-frame-angle: 360deg; } }
 html[data-theme="light"] .continue-play { background: #fff !important; color: #30234f !important; }
 .cover-glow::before { content: none; }
 .anim-sheet { overscroll-behavior: contain; }
 .anim-sheet > .overflow-y-auto { overscroll-behavior-y: contain; }
 [data-dismiss-handle] { touch-action: none; }
 @media (prefers-reduced-motion: reduce) {
-  .google-frame::before { animation: none; }
+  .google-frame { animation: none; }
   .explore-tile { transition: none; }
 }
