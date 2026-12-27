@@ -82,7 +82,20 @@ jobs:
 
       - name: Build release APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/nava-gradle.log"
+          if ./gradlew assembleRelease --no-daemon --stacktrace 2>&1 | tee "$log"; then
+            exit 0
+          fi
+          errors=$(grep -E '^e:|^error:|^FAILURE:|^\* What went wrong:|^Execution failed|^Caused by:|Could not (resolve|download|find|GET)|^> ' "$log" | tail -n 24 || true)
+          if [ -z "$errors" ]; then errors="Gradle failed; see the Build release APK step log."; fi
+          errors="${errors//'%'/'%25'}"
+          errors="${errors//$'\n'/'%0A'}"
+          errors="${errors//$'\r'/'%0D'}"
+          echo "::error title=Gradle release failure::$errors"
+          exit 1
 
       - name: Rename APK
         run: |
