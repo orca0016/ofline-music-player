@@ -1,6 +1,8 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { MarqueeTitle } from './MarqueeTitle';
 import { useSwipeDismiss } from '../lib/useSwipeDismiss';
+import { createPortal } from 'react-dom';
+import { layerZ, useLayerMotion } from './LayerMotion';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ArrowRight, Music2, X } from 'lucide-react';
 import { useLib } from '../store/library';
@@ -71,12 +73,15 @@ export function EqBars({ playing }: { playing: boolean }) {
 export function Sheet({ title, children, tall = false, footer }: { title?: string; children: ReactNode; tall?: boolean; footer?: ReactNode }) {
   const close = useUI((s) => s.close);
   const swipe = useSwipeDismiss(() => close(), 'sheet');
-  return (
-    <div className="fixed inset-0 z-50 flex items-end anim-fade" style={{ background: 'rgba(0,0,0,0.62)' }} onClick={() => close()}>
+  const motion = useLayerMotion();
+  return createPortal(
+    <div className={`layer-sheet fixed inset-0 flex items-end ${motion.exiting ? 'layer-exiting' : ''} ${motion.replacing ? 'layer-replaced' : ''}`}
+      style={{ zIndex: layerZ(motion.index) }} inert={motion.covered} onClick={() => { if (!motion.exiting) close(); }}>
+      <div className="layer-sheet-backdrop absolute inset-0" aria-hidden="true" />
       <div
         ref={swipe} role="dialog" aria-modal="true" aria-label={title || 'پنجره'}
         onClick={(e) => e.stopPropagation()}
-        className={`anim-sheet w-full rounded-t-[28px] bg-[#14141f] border-t border-white/10 flex flex-col ${tall ? 'h-[88%]' : 'max-h-[88%]'}`}
+        className={`layer-sheet-panel relative w-full rounded-t-[28px] bg-[#14141f] border-t border-white/10 flex flex-col ${tall ? 'h-[88%]' : 'max-h-[88%]'}`}
       >
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-white/20" />
         {title && (
@@ -90,15 +95,18 @@ export function Sheet({ title, children, tall = false, footer }: { title?: strin
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-2">{children}</div>
         {footer && <div className="px-5 pb-5 pt-2 border-t border-white/5">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
 export function Page({ title, children, actions, subtitle }: { title: string; subtitle?: string; children: ReactNode; actions?: ReactNode }) {
   const close = useUI((s) => s.close);
   const swipe = useSwipeDismiss(() => close(), 'page');
-  return (
-    <div ref={swipe} className="fixed inset-0 z-40 flex flex-col bg-bg anim-page">
+  const motion = useLayerMotion();
+  return createPortal(
+    <div ref={swipe} className={`layer-screen fixed inset-0 flex flex-col bg-bg ${motion.exiting ? 'layer-exiting' : ''} ${motion.replacing ? 'layer-replaced' : ''}`}
+      style={{ zIndex: layerZ(motion.index) }} inert={motion.covered}>
       <div className="aurora" />
       <div data-dismiss-handle className="relative z-10 flex items-center gap-2 px-4 pb-2 pt-3">
         <button onClick={() => close()} className="grid h-10 w-10 place-items-center rounded-full bg-white/7" aria-label="بازگشت">
@@ -111,7 +119,8 @@ export function Page({ title, children, actions, subtitle }: { title: string; su
         {actions}
       </div>
       <div className="relative z-10 min-h-0 flex-1">{children}</div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

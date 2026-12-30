@@ -43,11 +43,13 @@ export function useSwipeDismiss(onDismiss: () => void, mode: 'sheet' | 'page') {
       const g = gesture; gesture = null;
       if (!g || !g.axis) return;
       const close = !cancel && (g.axis === 'x' ? g.dx * g.edge > 85 : g.dy > 90);
-      root.style.transition = 'transform 170ms ease-out';
       if (close) {
-        root.style.transform = g.axis === 'x' ? 'translate3d(' + (g.edge * 100) + '%,0,0)' : 'translate3d(0,100%,0)';
-        timer = window.setTimeout(() => { timer = undefined; dismiss.current(); }, 170);
+        root.style.setProperty('--layer-drag', root.style.transform || 'none');
+        root.style.setProperty('--layer-exit', g.axis === 'x' ? 'translate3d(' + (g.edge * 100) + '%,0,0)' : 'translate3d(0,100%,0)');
+        root.style.transition = 'none';
+        dismiss.current();
       } else {
+        root.style.transition = 'transform 170ms ease-out';
         root.style.transform = '';
         timer = window.setTimeout(() => { timer = undefined; root.style.transition = ''; }, 180);
       }
@@ -63,6 +65,7 @@ export function useSwipeDismiss(onDismiss: () => void, mode: 'sheet' | 'page') {
       root.removeEventListener('touchstart', start); root.removeEventListener('touchmove', move);
       root.removeEventListener('touchend', end); root.removeEventListener('touchcancel', cancel);
       root.style.transform = ''; root.style.transition = '';
+      root.style.removeProperty('--layer-drag'); root.style.removeProperty('--layer-exit');
     };
   }, [mode]);
   return ref;

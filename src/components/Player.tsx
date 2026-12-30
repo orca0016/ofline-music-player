@@ -1,4 +1,6 @@
 import { SoundLights } from './SoundLights';
+import { createPortal } from 'react-dom';
+import { layerZ, useLayerMotion } from './LayerMotion';
 import { useResolvedTheme, setSystemBars } from '../lib/appearance';
 import { MarqueeTitle } from './MarqueeTitle';
 import { useSwipeDismiss } from '../lib/useSwipeDismiss';
@@ -211,6 +213,7 @@ function SleepLabel() {
 
 /* ---------- پخش‌کننده‌ی تمام‌صفحه ---------- */
 export function NowPlaying() {
+  const motion = useLayerMotion();
   const actual = useCurrent();
   const p = usePlayer();
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
@@ -265,13 +268,14 @@ export function NowPlaying() {
   }, [t]);
   if (!t) return null;
   const ui = useUI.getState();
-  return (
-    <div ref={swipeDismiss} className="anim-np fixed inset-0 z-40 flex flex-col overflow-hidden bg-bg">
+  return createPortal(
+    <div ref={swipeDismiss} className={`layer-screen layer-player fixed inset-0 flex flex-col overflow-hidden bg-bg ${motion.exiting ? 'layer-exiting' : ''} ${motion.replacing ? 'layer-replaced' : ''}`}
+      style={{ zIndex: layerZ(motion.index) }} inert={motion.covered}>
       <div className="cover-atmosphere absolute inset-0 overflow-hidden pointer-events-none"
         data-playing={p.playing}
         style={{ '--cover-a': colorA, '--cover-b': colorB, '--cover-c': coverColors[2] || colorB } as React.CSSProperties}>
         <div className="cover-atmosphere-top" />
-        {soundLights && <SoundLights trackId={actual?.id || t.id} playing={p.playing} palette={coverColors} />}
+        {soundLights && <SoundLights trackId={actual?.id || t.id} playing={p.playing} suspended={motion.covered || motion.exiting} palette={coverColors} />}
         <div className="cover-atmosphere-bottom" />
       </div>
       <div data-dismiss-handle className="relative z-10 flex items-center justify-between px-4 pt-3">
@@ -340,7 +344,8 @@ export function NowPlaying() {
           <Action onClick={() => ui.open('trackEdit', { id: t.id, focusCover: true })} icon={<ImagePlus size={20} />} label="کاور" />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

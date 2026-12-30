@@ -1,0 +1,52 @@
+/* Each screen and sheet lives in its own body portal. Only the scrim fades. */
+.layer-sheet, .layer-screen { isolation: isolate; }
+.layer-sheet-backdrop {
+  background: rgba(0, 0, 0, .60);
+  pointer-events: none;
+  animation: scrim-in 190ms ease-out both;
+}
+.layer-sheet-panel {
+  z-index: 1;
+  background-color: #14141f;
+  backface-visibility: hidden;
+  animation: sheet-enter 230ms cubic-bezier(.2,.8,.25,1) both;
+}
+html[data-theme="light"] .layer-sheet-panel { background-color: #f7f5fc; }
+.layer-screen {
+  backface-visibility: hidden;
+  animation: screen-enter 220ms cubic-bezier(.2,.8,.25,1) both;
+}
+.layer-player { animation-duration: 260ms; }
+.layer-replaced:not(.layer-exiting),
+.layer-replaced:not(.layer-exiting) .layer-sheet-panel,
+.layer-replaced:not(.layer-exiting) .layer-sheet-backdrop { animation: none; }
+.layer-exiting .layer-sheet-backdrop { animation: scrim-out 200ms ease-in both; }
+.layer-exiting .layer-sheet-panel {
+  animation: sheet-exit 210ms cubic-bezier(.4,0,.7,1) both;
+}
+.layer-screen.layer-exiting {
+  animation: screen-exit 210ms cubic-bezier(.4,0,.7,1) both;
+}
+@keyframes scrim-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scrim-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes sheet-enter {
+  from { transform: translate3d(0, 100%, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes sheet-exit {
+  from { transform: var(--layer-drag, translate3d(0, 0, 0)); }
+  to { transform: translate3d(0, 100%, 0); }
+}
+@keyframes screen-enter {
+  from { transform: translate3d(0, 20px, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+@keyframes screen-exit {
+  from { transform: var(--layer-drag, translate3d(0, 0, 0)); }
+  to { transform: var(--layer-exit, translate3d(0, 24px, 0)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .layer-sheet-backdrop, .layer-sheet-panel, .layer-screen,
+  .layer-exiting .layer-sheet-backdrop, .layer-exiting .layer-sheet-panel,
+  .layer-screen.layer-exiting { animation: none; }
+}

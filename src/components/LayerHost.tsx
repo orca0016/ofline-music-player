@@ -1,3 +1,4 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useUI, type Layer } from '../store/ui';
 import MusicFinder from '../pages/MusicFinder';
 import { NowPlaying } from './Player';
@@ -6,6 +7,7 @@ import { CoverEditor, TrackEdit } from './TrackEdit';
 import { AutoPlaylist, Detail, NewPlaylist, PlaylistMenu, SmartEditor } from '../pages/Detail';
 import { DoctorCat } from '../pages/Doctor';
 import { FoldersSheet } from '../pages/Settings';
+import { LayerMotion } from './LayerMotion';
 
 function One({ l }: { l: Layer }) {
   const p = l.props || {};
@@ -34,13 +36,54 @@ function One({ l }: { l: Layer }) {
   }
 }
 
+type Entry = { layer: Layer; exiting: boolean };
+const EXIT_MS = 240;
+
 export function LayerHost() {
-  const layers = useUI((s) => s.layers);
-  return (
-    <>
-      {layers.map((l, i) => (
-        <One key={i + l.kind} l={l} />
-      ))}
-    </>
-  );
+  const layers = useUI(s => s.layers);
+  const [entries, setEntries] = useState<Entry[]>(() => layers.map(layer => ({ layer, exiting: false })));
+  const timers = useRef(new Map<number, number>());
+
+  // Keep removed layers mounted until their exit motion has finished.
+  useLayoutEffect(() => {
+    setEntries(previous => {
+      const active = new Map(layers.map(l => [l.id, l]));
+      const next = previous.map(entry => {
+        const layer = active.get(entry.layer.id);
+        if (!layer) return { ...entry, exiting: true };
+        active.delete(layer.id);
+        return { layer, exiting: false };
+      });
+      for (const layer of active.values()) next.push({ layer, exiting: false });
+      return next;
+    });
+  }, [layers]);
+
+  useEffect(() => {
+    const pending = timers.current;
+    for (const [id, timer] of pending) {
+      if (!entries.some(e => e.layer.id === id && e.exiting)) {
+        window.clearTimeout(timer); pending.delete(id);
+      }
+    }
+    for (const e of entries) {
+      if (!e.exiting || pending.has(e.layer.id)) continue;
+      const id = e.layer.id;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      pending.set(id, window.setTimeout(() => {
+        pending.delete(id);
+        setEntries(old => old.filter(x => x.layer.id !== id || !x.exiting));
+      }, reduced ? 20 : EXIT_MS));
+    }
+  }, [entries]);
+  useEffect(() => {
+    const pending = timers.current;
+    return () => { for (const timer of pending.values()) window.clearTimeout(timer); pending.clear(); };
+  }, []);
+
+  return <>{entries.map(({ layer, exiting }, index) => (
+    <LayerMotion.Provider key={layer.id} value={{ index, exiting, replacing: !!layer.replacing, covered: index < entries.length - 1 }}>
+      <One key={layer.kind} l={layer} />
+    </LayerMotion.Provider>
+  ))}</>;
 }

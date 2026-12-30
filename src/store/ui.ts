@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 
 export interface Layer {
+  id: number;
+  replacing?: boolean;
   kind: string;
   props?: any;
 }
@@ -24,6 +26,7 @@ interface UI {
 }
 
 let tid = 1;
+let layerId = 1;
 let pendingTab: Tab | null = null;
 let historyStarted = false;
 
@@ -48,13 +51,15 @@ export const useUI = create<UI>((set, get) => ({
   },
   open: (kind, props) => {
     const s = get();
-    const layers = [...s.layers, { kind, props }];
+    const layers = [...s.layers, { id: layerId++, kind, props }];
     pushLocation(s.tab, layers.length);
     set({ layers });
   },
   replace: (kind, props) => {
-    const layers = get().layers.slice(0, -1);
-    set({ layers: [...layers, { kind, props }] });
+    const current = get().layers;
+    const top = current[current.length - 1];
+    if (!top) return;
+    set({ layers: [...current.slice(0, -1), { id: top.id, kind, props, replacing: true }] });
   },
   close: (n = 1) => {
     const k = Math.min(n, get().layers.length);

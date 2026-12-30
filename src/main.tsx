@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import "./light-theme.css";
+import "./layer-motion.css";
 import App from "./App";
 import { useLib } from "./store/library";
 

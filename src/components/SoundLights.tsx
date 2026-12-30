@@ -17,7 +17,7 @@ function beamColor(palette: Colors, index: number) {
   return 'color-mix(in srgb, ' + palette[a] + ' ' + (100 - weight) + '%, ' + palette[b] + ')';
 }
 
-export function SoundLights({ trackId, playing, palette }: { trackId: string; playing: boolean; palette: Colors }) {
+export function SoundLights({ trackId, playing, suspended = false, palette }: { trackId: string; playing: boolean; suspended?: boolean; palette: Colors }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = root.current;
@@ -33,6 +33,7 @@ export function SoundLights({ trackId, playing, palette }: { trackId: string; pl
         if (node) node.style.setProperty('--level', String(Math.pow(Math.max(0, levels?.[(i * 7) % columns.length] ?? 0), .58)));
       }
     };
+    if (suspended) return;
     if (!playing) { paint(); return; }
     const tick = async () => {
       if (!live || !isNative) return;
@@ -54,8 +55,8 @@ export function SoundLights({ trackId, playing, palette }: { trackId: string; pl
     };
     void tick();
     const timer = window.setInterval(tick, 100);
-    return () => { live = false; window.clearInterval(timer); paint(); };
-  }, [trackId, playing]);
+    return () => { live = false; window.clearInterval(timer); };
+  }, [trackId, playing, suspended]);
   return <div ref={root} className="sound-lights" aria-hidden="true">
     {columns.map((c, i) => <span key={i} style={{ left: c.x + '%', width: c.width + '%', '--depth': c.depth, '--beam-color': beamColor(palette, i) } as React.CSSProperties} />)}
   </div>;
